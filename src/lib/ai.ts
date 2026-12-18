@@ -1,0 +1,211 @@
+import type { Region } from "./types";
+
+export interface AiChange {
+  regionId: string;
+  text: string;
+}
+
+export interface AiConnectionOptions {
+  apiKey: string;
+  baseUrl?: string | undefined;
+  modelId?: string | undefined;
+  provider?: "gateway" | "arena" | "coarena" | undefined;
+}
+
+export interface CoarenaModel {
+  id: string;
+  free: boolean;
+}
+
+export interface ChatTurn {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export const ARENA_BASE_URL = "https://api.arena.ai/v1";
+export const COARENA_BASE_URL = "https://coarena.ai/api/v1";
+export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
+
+function normalizeBase(baseUrl?: string, provider?: "gateway" | "arena" | "coarena") {
+  const clean = (baseUrl ?? "").trim().replace(/\/+$/, "");
+  if (clean) return clean;
+  if (provider === "gateway") return GATEWAY_BASE_URL;
+  return provider === "coarena" ? COARENA_BASE_URL : ARENA_BASE_URL;
+}
+
+function authHeaders(apiKey: string, extra?: Record<string, string>) {
+  const headers: Record<string, string> = { ...(extra ?? {}) };
+  if (apiKey.trim()) headers["Authorization"] = `Bearer ${apiKey.trim()}`;
+  return headers;
+}
+
+export async function fetchCoarenaModels(apiKey: string, baseUrl?: string, provider?: "gateway" | "arena" | "coarena"): Promise<CoarenaModel[]> {
+  const base = normalizeBase(baseUrl, provider);
+  const response = await fetch(`${base}/models`, {
+    headers: authHeaders(apiKey),
+  });
+  if (!response.ok) throw new Error(`Could not load models (${response.status}).`);
+  const payload = await response.json();
+  const data = Array.isArray(payload?.data) ? payload.data : [];
+  return data
+    .map((m: any) => String(m?.id ?? "").trim())
+    .filter(Boolean)
+    .map((id: string) => ({ id, free: /free|auto/i.test(id) }));
+}
+
+async function resolveModel(options: AiConnectionOptions) {
+  const preferred = (options.modelId ?? "").trim();
+  if (preferred) return preferred;
+  if (options.provider === "gateway") return "openai/gpt-4o-mini";
+  if ((options.provider ?? "arena") === "arena" && !options.baseUrl?.includes("coarena")) {
+    return "arena-auto";
+  }
+  const models = await fetchCoarenaModels(options.apiKey, options.baseUrl, options.provider);
+  const chosen = models.find((m) => m.free) ?? models[0];
+  if (!chosen?.id) {
+    throw new Error("No model was returned for this key; select a model manually in Settings.");
+  }
+  return chosen.id;
+}
+
+/**
+ * Real-time general chat completion with optional SSE streaming for Arena AI / Coarena.
+ * Supports long outputs (up to 4096 tokens) and single-text prompts like "hi".
+ */
+export async function streamChatReply(
+  messages: ChatTurn[],
+  options: AiConnectionOptions,
+  onChunk?: (text: string) => void
+): Promise<string> {
+  const base = normalizeBase(options.baseUrl, options.provider);
+  const model = await resolveModel(options);
+
+  const response = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: authHeaders(options.apiKey, { "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      model,
+      temperature: 0.4,
+      max_tokens: 4096,
+      stream: Boolean(onChunk),
+      messages,
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`AI request failed (${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`);
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (onChunk && contentType.includes("text/event-stream") && response.body) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let full = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const raw = trimmed.slice(5).trim();
+        if (!raw || raw === "[DONE]") continue;
+        try {
+          const json = JSON.parse(raw);
+          const delta = json?.choices?.[0]?.delta?.content ?? "";
+          if (typeof delta === "string" && delta) {
+            full += delta;
+            onChunk(full);
+          }
+        } catch {
+          // ignore partial SSE chunks
+        }
+      }
+    }
+    if (full.trim()) return full.trim();
+  }
+
+  const payload = await response.json();
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("The AI returned an empty response.");
+  }
+  onChunk?.(content.trim());
+  return content.trim();
+}
+
+/**
+ * Constrained document edits targeting detected regions only.
+ */
+export async function requestDocumentEdits(
+  apiKey: string,
+  prompt: string,
+  regions: Region[],
+  options?: { baseUrl?: string; modelId?: string; provider?: "gateway" | "arena" | "coarena" }
+) {
+  const base = normalizeBase(options?.baseUrl, options?.provider);
+  const available = regions.map(({ id, text, newText, edited }) => ({
+    regionId: id,
+    currentText: edited ? newText : text,
+  }));
+  const chosenModel = await resolveModel({
+    apiKey,
+    baseUrl: base,
+    modelId: options?.modelId,
+    provider: options?.provider,
+  });
+
+  const response = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: authHeaders(apiKey, { "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      model: chosenModel,
+      temperature: 0.1,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: [
+            "You are a careful document editing assistant. Return only JSON: {\"changes\":[{\"regionId\":string,\"text\":string}]}.",
+            "You may edit or translate text only in the supplied regions. Never create new regions, names, passport data, amounts, dates, bank facts, visa approvals, signatures, stamps, or claims of approval.",
+            "If the request asks to invent/alter a fact or approval, or cannot be safely mapped to supplied text, return {\"changes\":[]}.",
+            "Preserve factual meaning unless the user explicitly requests a translation. Do not explain; do not add keys.",
+          ].join(" "),
+        },
+        {
+          role: "user",
+          content: JSON.stringify({ instruction: prompt, detectedRegions: available }),
+        },
+      ],
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`AI request failed (${response.status})${detail ? `: ${detail.slice(0, 240)}` : ""}`);
+  }
+  const payload = await response.json();
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content !== "string") throw new Error("The model returned an unreadable response.");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error("The model response was not valid JSON; no edits were applied.");
+  }
+  const allowed = new Set(regions.map((r) => r.id));
+  const changes: AiChange[] = Array.isArray((parsed as any)?.changes)
+    ? (parsed as any).changes
+        .filter((x: any) => x && allowed.has(x.regionId) && typeof x.text === "string" && x.text.length <= 2000)
+        .map((x: any) => ({ regionId: x.regionId, text: x.text }))
+    : [];
+  return changes;
+}
+
+export async function verifyCoarenaKey(apiKey: string, baseUrl?: string, provider?: "gateway" | "arena" | "coarena") {
+  await fetchCoarenaModels(apiKey, baseUrl, provider);
+  return true;
+}

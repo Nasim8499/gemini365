@@ -1,0 +1,12 @@
+{
+  "name": "VisaHOBe File Editor",
+  "short_name": "VisaHOBe",
+  "description": "Edit text in images and PDF pages on your device.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f6f3ec",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

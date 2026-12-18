@@ -10,33 +10,80 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiNeonRouteImport } from './routes/api/neon'
+import { Route as ApiArenaSplatRouteImport } from './routes/api/arena.$'
+import { Route as ApiCoarenaSplatRouteImport } from './routes/api/coarena.$'
+import { Route as ApiGatewaySplatRouteImport } from './routes/api/gateway.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNeonRoute = ApiNeonRouteImport.update({
+  id: '/api/neon',
+  path: '/api/neon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiArenaSplatRoute = ApiArenaSplatRouteImport.update({
+  id: '/api/arena/$',
+  path: '/api/arena/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoarenaSplatRoute = ApiCoarenaSplatRouteImport.update({
+  id: '/api/coarena/$',
+  path: '/api/coarena/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGatewaySplatRoute = ApiGatewaySplatRouteImport.update({
+  id: '/api/gateway/$',
+  path: '/api/gateway/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/neon': typeof ApiNeonRoute
+  '/api/arena/$': typeof ApiArenaSplatRoute
+  '/api/coarena/$': typeof ApiCoarenaSplatRoute
+  '/api/gateway/$': typeof ApiGatewaySplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/neon': typeof ApiNeonRoute
+  '/api/arena/$': typeof ApiArenaSplatRoute
+  '/api/coarena/$': typeof ApiCoarenaSplatRoute
+  '/api/gateway/$': typeof ApiGatewaySplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/neon': typeof ApiNeonRoute
+  '/api/arena/$': typeof ApiArenaSplatRoute
+  '/api/coarena/$': typeof ApiCoarenaSplatRoute
+  '/api/gateway/$': typeof ApiGatewaySplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    '/' | '/api/neon' | '/api/arena/$' | '/api/coarena/$' | '/api/gateway/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/neon' | '/api/arena/$' | '/api/coarena/$' | '/api/gateway/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/neon'
+    | '/api/arena/$'
+    | '/api/coarena/$'
+    | '/api/gateway/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiNeonRoute: typeof ApiNeonRoute
+  ApiArenaSplatRoute: typeof ApiArenaSplatRoute
+  ApiCoarenaSplatRoute: typeof ApiCoarenaSplatRoute
+  ApiGatewaySplatRoute: typeof ApiGatewaySplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +95,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/neon': {
+      id: '/api/neon'
+      path: '/api/neon'
+      fullPath: '/api/neon'
+      preLoaderRoute: typeof ApiNeonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/arena/$': {
+      id: '/api/arena/$'
+      path: '/api/arena/$'
+      fullPath: '/api/arena/$'
+      preLoaderRoute: typeof ApiArenaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coarena/$': {
+      id: '/api/coarena/$'
+      path: '/api/coarena/$'
+      fullPath: '/api/coarena/$'
+      preLoaderRoute: typeof ApiCoarenaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gateway/$': {
+      id: '/api/gateway/$'
+      path: '/api/gateway/$'
+      fullPath: '/api/gateway/$'
+      preLoaderRoute: typeof ApiGatewaySplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiNeonRoute: ApiNeonRoute,
+  ApiArenaSplatRoute: ApiArenaSplatRoute,
+  ApiCoarenaSplatRoute: ApiCoarenaSplatRoute,
+  ApiGatewaySplatRoute: ApiGatewaySplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

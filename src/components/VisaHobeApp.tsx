@@ -1,0 +1,904 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronLeft, ChevronRight, Download, FileText, Eye, ImagePlus, Menu, MousePointer2, Redo2, Undo2, Wand2, ZoomIn, ZoomOut, SquareDashed, X, ChevronDown, Image as ImageIcon,
+} from "lucide-react";
+import Background from "./Background";
+import Composer from "./Composer";
+import EditPanel from "./EditPanel";
+import Sidebar from "./Sidebar";
+import AgentHub from "./AgentHub";
+import WorkspaceDrawers, { type DrawerKind } from "./WorkspaceDrawers";
+import Sparkle from "./Sparkle";
+import Stage from "./Stage";
+import { analyzeRegion } from "../lib/analyze";
+import { detectRegions, docFromCanvas, docFromFile, exportDoc, regionFromBox } from "../lib/docs";
+import { onOcrProgress, setOcrLanguage, type OcrLanguage } from "../lib/ocr";
+import { mergeDetectedRegions } from "../lib/regions";
+import { ARENA_BASE_URL, COARENA_BASE_URL, GATEWAY_BASE_URL, fetchCoarenaModels, requestDocumentEdits, streamChatReply, verifyCoarenaKey, type ChatTurn, type CoarenaModel } from "../lib/ai";
+import { makeSampleCanvas } from "../lib/sample";
+import type { Box, Doc, PageData, Region } from "../lib/types";
+import { cn } from "../utils/cn";
+import { AGENT_STORAGE_KEY, parseAgentState, type AgentState } from "../lib/agent";
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const readSetting = (key: string) => {
+  try { return typeof localStorage === "undefined" ? null : localStorage.getItem(key); }
+  catch { return null; }
+};
+
+export default function App() {
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [sideOpen, setSideOpen] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 1024 : true));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tool, setTool] = useState<"select" | "draw">("select");
+  const [zoom, setZoom] = useState(1);
+  const [compare, setCompare] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [dropping, setDropping] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportPages, setExportPages] = useState<number[]>([]);
+  const [exportMode, setExportMode] = useState<"flattened" | "text-overlay">("flattened");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const [chatTurns, setChatTurns] = useState<{ id: string; role: "user" | "assistant"; content: string }[]>([]);
+  const [chatStreaming, setChatStreaming] = useState(false);
+  const [provider, setProvider] = useState<"gateway" | "arena" | "coarena">(() => {
+    const saved = readSetting("visahobe.ai-provider");
+    return saved === "coarena" || saved === "arena" ? saved : "gateway";
+  });
+  const [providerDraft, setProviderDraft] = useState<"gateway" | "arena" | "coarena">(provider);
+  const [agentState, setAgentState] = useState<AgentState>(() => parseAgentState(readSetting(AGENT_STORAGE_KEY)));
+  const [apiKey, setApiKey] = useState(() => readSetting("visahobe.coarena-key") ?? "");
+  const [keyDraft, setKeyDraft] = useState(apiKey);
+  const [apiBaseUrl, setApiBaseUrl] = useState(() => readSetting("visahobe.coarena-base-url") ?? "");
+  const [baseUrlDraft, setBaseUrlDraft] = useState(apiBaseUrl);
+  const [modelId, setModelId] = useState(() => readSetting("visahobe.coarena-model") ?? "");
+  const [modelDraft, setModelDraft] = useState(modelId);
+  const [models, setModels] = useState<CoarenaModel[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [ocrLanguage, setOcrLanguageState] = useState<OcrLanguage>(() => {
+    const saved = readSetting("visahobe.ocr-language");
+    return saved === "eng+ben" || saved === "eng+hin" || saved === "eng+ara" ? saved : "eng";
+  });
+  const [keyCheck, setKeyCheck] = useState<string | null>(null);
+  const docsRef = useRef(docs);
+  docsRef.current = docs;
+  const detecting = useRef(new Set<string>());
+  const msgTimer = useRef<number>(0);
+  const landingImg = useRef<HTMLInputElement>(null);
+  const landingPdf = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  const doc = useMemo(() => docs.find((d) => d.id === activeId) ?? null, [docs, activeId]);
+  const page = doc ? doc.pages[doc.pageIdx] : null;
+  const agentDocumentText = useMemo(() => doc?.pages.flatMap((item) => item.regions.map((region) => region.edited ? region.newText : region.text)).filter(Boolean).join("\n").slice(0, 12000) ?? "", [doc]);
+
+  const say = useCallback((text: string) => {
+    setMsg(text);
+    window.clearTimeout(msgTimer.current);
+    msgTimer.current = window.setTimeout(() => setMsg(null), 7000);
+  }, []);
+
+  useEffect(() => {
+    onOcrProgress((p) => setProgress(p));
+    setOcrLanguage(ocrLanguage);
+    return () => onOcrProgress(null);
+  }, []);
+
+  useEffect(() => {
+    setOcrLanguage(ocrLanguage);
+    try { localStorage.setItem("visahobe.ocr-language", ocrLanguage); } catch { /* storage can be disabled */ }
+  }, [ocrLanguage]);
+
+  useEffect(() => {
+    try { localStorage.setItem(AGENT_STORAGE_KEY, JSON.stringify(agentState)); setLastSavedAt(Date.now()); }
+    catch { say("Agent workspace could not save locally. Browser storage may be full or disabled."); }
+  }, [agentState, say]);
+
+  // ---------- state helpers ----------
+  const updatePage = useCallback((docId: string, pi: number, fn: (p: PageData) => PageData) => {
+    setDocs((ds) => ds.map((d) => (d.id !== docId ? d : { ...d, pages: d.pages.map((p, i) => (i === pi ? fn(p) : p)) })));
+  }, []);
+
+  const commit = useCallback(
+    (docId: string, pi: number, fn: (r: Region[]) => Region[], key = "") => {
+      updatePage(docId, pi, (p) => {
+        const now = Date.now();
+        const coalesce = !!key && key === p.lastKey && now - p.lastTime < 1500;
+        return {
+          ...p,
+          regions: fn(p.regions),
+          past: coalesce ? p.past : [...p.past.slice(-49), p.regions],
+          future: [],
+          lastKey: key,
+          lastTime: now,
+        };
+      });
+    },
+    [updatePage]
+  );
+
+  // ---------- detection ----------
+  const detect = useCallback(
+    async (docId: string, pi: number) => {
+      const d = docsRef.current.find((x) => x.id === docId);
+      if (!d) return;
+      const p = d.pages[pi];
+      if (!p) return;
+      const key = `${p.id}`;
+      if (detecting.current.has(key)) return;
+      detecting.current.add(key);
+      updatePage(docId, pi, (pg) => ({ ...pg, status: "detecting" }));
+      setProgress(0);
+      try {
+        const regions = await detectRegions(d, p);
+        updatePage(docId, pi, (pg) => ({
+          ...pg,
+          regions: mergeDetectedRegions(pg.regions, regions),
+          past: [...pg.past.slice(-49), pg.regions],
+          future: [],
+          status: "done",
+        }));
+        say(
+          regions.length
+            ? `Found ${regions.length} text region${regions.length === 1 ? "" : "s"}. Click any outlined text to edit it, or ask me: replace "old" with "new".`
+            : "I couldn't find any text automatically. Use the Draw box tool to mark a region by hand."
+        );
+      } catch (e) {
+        updatePage(docId, pi, (pg) => ({ ...pg, status: "error" }));
+        say("Text detection failed (the OCR engine needs a network connection the first time). You can still draw regions manually.");
+        console.error(e);
+      } finally {
+        detecting.current.delete(key);
+      }
+    },
+    [updatePage, say]
+  );
+
+  useEffect(() => {
+    if (doc && page && page.status === "idle") detect(doc.id, doc.pageIdx);
+  }, [doc?.id, doc?.pageIdx, page?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- opening files ----------
+  const openDoc = useCallback((d: Doc) => {
+    setDocs((ds) => [d, ...ds]);
+    setActiveId(d.id);
+    setSelectedId(null);
+    setTool("select");
+    setZoom(1);
+    setCompare(false);
+    if (d.truncatedPages) say(`Opened the first ${d.pages.length} pages. ${d.truncatedPages} additional pages were skipped to limit memory use.`);
+  }, [say]);
+
+  const onFiles = useCallback(
+    async (files: FileList | File[]) => {
+      const f = Array.from(files).find((x) => x.type.startsWith("image/") || x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+      if (!f) {
+        say("Please choose an image (PNG, JPG, WebP) or a PDF.");
+        return;
+      }
+      setBusy(f.type === "application/pdf" ? "Opening PDF…" : "Opening image…");
+      try {
+        const d = await docFromFile(f, (s) => setBusy(s));
+        openDoc(d);
+      } catch (e: any) {
+        say(e?.message ?? "That file couldn't be opened.");
+      } finally {
+        setBusy(null);
+      }
+    },
+    [openDoc, say]
+  );
+
+  const openSample = useCallback(() => openDoc(docFromCanvas(makeSampleCanvas(), "Summer Sound Festival poster.png")), [openDoc]);
+
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        setDropping(true);
+      }
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDropping(false);
+    };
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      setDropping(false);
+      if (e.dataTransfer?.files?.length) onFiles(e.dataTransfer.files);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [onFiles]);
+
+  // ---------- region actions ----------
+  const changeRegion = (id: string, patch: Partial<Region>, key: string) => {
+    if (!doc) return;
+    commit(doc.id, doc.pageIdx, (rs) => rs.map((r) => (r.id === id ? { ...r, edited: true, ...patch } : r)), key);
+  };
+
+  const regenerate = (id: string) => {
+    if (!doc || !page) return;
+    commit(
+      doc.id,
+      doc.pageIdx,
+      (rs) =>
+        rs.map((r) => {
+          if (r.id !== id) return r;
+          const a = analyzeRegion(page.base, r, r.text);
+          return { ...r, ...a, edited: true, seed: r.seed + 1 };
+        })
+    );
+    say("Regenerated: re-inpainted the background and re-matched the type style.");
+  };
+
+  const resetRegion = (id: string) => {
+    if (!doc) return;
+    commit(doc.id, doc.pageIdx, (rs) => rs.map((r) => (r.id === id ? { ...r, newText: r.text, edited: false } : r)));
+  };
+
+  const deleteRegion = (id: string) => {
+    if (!doc) return;
+    commit(doc.id, doc.pageIdx, (rs) => rs.filter((r) => r.id !== id));
+    setSelectedId(null);
+  };
+
+  const undo = () => {
+    if (!doc || !page || !page.past.length) return;
+    updatePage(doc.id, doc.pageIdx, (p) => ({
+      ...p, regions: p.past[p.past.length - 1] ?? p.regions, past: p.past.slice(0, -1), future: [p.regions, ...p.future], lastKey: "",
+    }));
+  };
+  const redo = () => {
+    if (!doc || !page || !page.future.length) return;
+    updatePage(doc.id, doc.pageIdx, (p) => ({
+      ...p, regions: p.future[0] ?? p.regions, future: p.future.slice(1), past: [...p.past, p.regions], lastKey: "",
+    }));
+  };
+
+  const drawRegion = async (box: Box) => {
+    if (!doc || !page) return;
+    setBusy("Reading the selected area…");
+    try {
+      const r = await regionFromBox(page, box);
+      commit(doc.id, doc.pageIdx, (rs) => [...rs, r]);
+      setSelectedId(r.id);
+      setTool("select");
+      say(r.text ? `Read “${r.text}”. Type the replacement in the panel.` : "Couldn't read any text there – type what you'd like it to say.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // ---------- chat-style commands ----------
+  const runRealtimeChat = async (userText: string) => {
+    const userMsg = { id: `u-${Date.now()}`, role: "user" as const, content: userText };
+    const assistantId = `a-${Date.now() + 1}`;
+    setChatTurns((prev) => [...prev, userMsg, { id: assistantId, role: "assistant", content: "" }]);
+    setChatStreaming(true);
+
+    const hasAi = Boolean(apiKey.trim() || apiBaseUrl.trim());
+    if (!hasAi) {
+      const lower = userText.toLowerCase();
+      const reply = /^(hi|hello|hey|assalamu|salam|হাই|হ্যালো)/i.test(lower)
+        ? "Hi! I'm VisaHOBe. You can ask me anything right here, open Google Drive or Cloud Browser from the sidebar, or upload an image/PDF to edit text in real time. Add your Arena AI key (or /api/arena proxy) in Settings for full long-output AI replies."
+        : `Got it: “${userText}”. To generate full long-output AI responses from Arena AI, add your API key or set Proxy URL to /api/arena in Settings (profile icon). You can also open Google Drive, Business Profile, or Cloud Browser from the sidebar.`;
+      window.setTimeout(() => {
+        setChatTurns((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: reply } : m)));
+        setChatStreaming(false);
+      }, 260);
+      return;
+    }
+
+    const history: ChatTurn[] = [
+      {
+        role: "system",
+        content: "You are VisaHOBe, a warm, sharp, real-time bilingual (Bengali & English) AI workspace assistant. Provide thorough, clear, well-structured answers when asked for detail. Never fabricate official visa approvals or legal guarantees.",
+      },
+      ...chatTurns.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+      { role: "user", content: userText },
+    ];
+
+    try {
+      await streamChatReply(
+        history,
+        { apiKey, baseUrl: apiBaseUrl, modelId, provider },
+        (partial) => {
+          setChatTurns((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: partial } : m)));
+        }
+      );
+    } catch (err) {
+      const fallback = err instanceof Error ? err.message : "Could not reach the AI endpoint.";
+      setChatTurns((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, content: `AI connection note: ${fallback}` } : m))
+      );
+    } finally {
+      setChatStreaming(false);
+    }
+  };
+
+  const handlePrompt = async (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    if (/^(drive|google drive|docs)$/i.test(t)) { setDrawer("drive"); return; }
+    if (/^(gbp|business profile)$/i.test(t)) { setDrawer("gbp"); return; }
+    if (/^(browser|cloud browser|computer)$/i.test(t)) { setDrawer("browser"); return; }
+    if (!doc) {
+      if (/^(try|open)?\s*(a\s+)?(sample|demo)$/i.test(t)) { openSample(); return; }
+      await runRealtimeChat(t);
+      return;
+    }
+    if (/^undo$/i.test(t)) return undo();
+    if (/^redo$/i.test(t)) return redo();
+    if (/^(re-?detect|scan|detect)/i.test(t)) return void detect(doc.id, doc.pageIdx);
+    if (/^(reset|revert)/i.test(t)) {
+      commit(doc.id, doc.pageIdx, (rs) => rs.map((r) => ({ ...r, newText: r.text, edited: false })));
+      return say("Reverted every edit on this page.");
+    }
+    if (/^(export|download|save)/i.test(t)) {
+      exportDoc(doc, doc.kind === "pdf" ? "pdf" : "png");
+      return say("Exporting your edited file…");
+    }
+    const m = t.match(/^(?:please\s+)?(?:replace|change|swap|edit)\s+["“'‘]?(.+?)["”'’]?\s+(?:with|to|by|into)\s+["“'‘]?(.+?)["”'’]?$/i);
+    if (m) {
+      const [, from = "", to = ""] = m;
+      const findRe = new RegExp(esc(from), "i");
+      const replaceRe = new RegExp(esc(from), "gi");
+      let count = 0;
+      let firstId: string | null = null;
+      let firstPage = -1;
+      doc.pages.forEach((p, pi) => {
+        const hits = p.regions.filter((r) => findRe.test(r.edited ? r.newText : r.text));
+        if (!hits.length) return;
+        count += hits.length;
+        if (firstPage < 0) { firstPage = pi; firstId = hits[0]!.id; }
+        commit(doc.id, pi, (rs) =>
+          rs.map((r) => {
+            const cur = r.edited ? r.newText : r.text;
+            return findRe.test(cur) ? { ...r, newText: cur.replace(replaceRe, to), edited: true } : r;
+          })
+        );
+      });
+      if (count) {
+        if (firstPage >= 0 && firstPage !== doc.pageIdx) setDocs((ds) => ds.map((d) => (d.id === doc.id ? { ...d, pageIdx: firstPage } : d)));
+        setSelectedId(firstId);
+        say(`Done – replaced “${from}” with “${to}” in ${count} place${count === 1 ? "" : "s"}, inpainting the original glyphs.`);
+      } else {
+        say(`I couldn't find “${from}” in the detected text. Check the spelling or pick a region manually.`);
+      }
+      return;
+    }
+    if (!apiKey && !apiBaseUrl.trim()) {
+      say('For natural-language edits or translation, add your Coarena API key from the profile button. Simple “replace … with …” commands work without AI.');
+      return;
+    }
+    if (/\b(?:invent|fabricate|fake|forge|add|create|make|mark)\b.{0,80}\b(?:approval|approved|visa|passport|bank|salary|signature|stamp|account|balance)\b/i.test(t)) {
+      say("I can't create or falsify approvals, identity details, bank data, signatures, or other document facts.");
+      return;
+    }
+    setBusy("Asking Coarena to prepare a constrained edit…");
+    try {
+      const allRegions = doc.pages.flatMap((p) => p.regions);
+      const changes = await requestDocumentEdits(apiKey, t, allRegions, { baseUrl: apiBaseUrl, modelId, provider });
+      if (!changes.length) {
+        say("No safe edits were returned. Nothing was changed. Try a request that edits or translates text already detected in the document.");
+        return;
+      }
+      let first: { page: number; id: string } | null = null;
+      for (const p of doc.pages) {
+        const pageChanges = changes.filter((change) => p.regions.some((r) => r.id === change.regionId));
+        if (!pageChanges.length) continue;
+        if (!first) first = { page: p.index, id: pageChanges[0]!.regionId };
+        commit(doc.id, p.index, (rs) => rs.map((r) => {
+          const change = pageChanges.find((item) => item.regionId === r.id);
+          return change ? { ...r, newText: change.text, edited: true } : r;
+        }));
+      }
+      if (first) {
+        if (first.page !== doc.pageIdx) setDocs((ds) => ds.map((d) => d.id === doc.id ? { ...d, pageIdx: first!.page } : d));
+        setSelectedId(first.id);
+      }
+      say(`Applied ${changes.length} suggested edit${changes.length === 1 ? "" : "s"}. Review each change before exporting.`);
+    } catch (error) {
+      say(error instanceof Error ? error.message : "The Coarena request failed. No edits were applied.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // On a phone the edit panel sits below the page, so bring it into view when a region is picked.
+  useEffect(() => {
+    if (selectedId && window.innerWidth < 1024) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selectedId]);
+
+  const setPageIdx = (i: number) => {
+    if (!doc) return;
+    setDocs((ds) => ds.map((d) => (d.id === doc.id ? { ...d, pageIdx: Math.max(0, Math.min(d.pages.length - 1, i)) } : d)));
+    setSelectedId(null);
+  };
+
+  const goHome = () => {
+    setActiveId(null);
+    setSelectedId(null);
+    setMsg(null);
+    setChatTurns([]);
+  };
+
+  // keyboard shortcuts
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const typing = ["INPUT", "TEXTAREA"].includes((e.target as HTMLElement).tagName);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing) {
+        e.preventDefault();
+        e.shiftKey ? redo() : undo();
+      }
+      if (e.key === "Escape") { setSelectedId(null); setTool("select"); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  const saveSettings = () => {
+    const cleanKey = keyDraft.trim();
+    const cleanBase = baseUrlDraft.trim();
+    const cleanModel = modelDraft.trim();
+    try {
+      if (cleanKey) localStorage.setItem("visahobe.coarena-key", cleanKey);
+      else localStorage.removeItem("visahobe.coarena-key");
+      if (cleanBase) localStorage.setItem("visahobe.coarena-base-url", cleanBase);
+      else localStorage.removeItem("visahobe.coarena-base-url");
+      if (cleanModel) localStorage.setItem("visahobe.coarena-model", cleanModel);
+      else localStorage.removeItem("visahobe.coarena-model");
+      localStorage.setItem("visahobe.ai-provider", providerDraft);
+    } catch {
+      say("Browser storage is unavailable. The API key was not saved.");
+      return;
+    }
+    setApiKey(cleanKey);
+    setApiBaseUrl(cleanBase);
+    setModelId(cleanModel);
+    setProvider(providerDraft);
+    setOcrLanguage(ocrLanguage);
+    setLastSavedAt(Date.now());
+    setSettingsOpen(false);
+    say(cleanKey || cleanBase ? "Settings saved on this device." : "API key removed from this device.");
+  };
+
+  const checkApiKey = async () => {
+    setKeyCheck("Checking key with Coarena…");
+    setLoadingModels(true);
+    try {
+      const list = await fetchCoarenaModels(keyDraft.trim(), baseUrlDraft.trim(), providerDraft);
+      setModels(list);
+      if (!modelDraft && list.length) {
+        const firstFree = list.find((m) => m.free);
+        if (firstFree) setModelDraft(firstFree.id);
+      }
+      await verifyCoarenaKey(keyDraft.trim(), baseUrlDraft.trim(), providerDraft);
+      setKeyCheck(`Connection successful · ${list.length} model${list.length === 1 ? "" : "s"} loaded.`);
+    } catch (error) {
+      setKeyCheck(error instanceof Error ? error.message : "Could not verify key.");
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  const editedTotal = doc ? doc.pages.reduce((a, p) => a + p.regions.filter((r) => r.edited).length, 0) : 0;
+
+  return (
+    <div className="relative flex h-[100dvh] w-full overflow-hidden text-g-ink">
+      <Background />
+      <Sidebar
+        open={sideOpen}
+        setOpen={setSideOpen}
+        docs={docs}
+        activeId={activeId}
+        onSelect={(id) => { setActiveId(id); setSelectedId(null); if (window.innerWidth < 768) setSideOpen(false); }}
+        onNew={goHome}
+        onSettings={() => { setKeyDraft(apiKey); setBaseUrlDraft(apiBaseUrl); setModelDraft(modelId); setProviderDraft(provider); setSettingsOpen(true); }}
+        onAgent={() => setAgentOpen(true)}
+        onDrive={() => { setDrawer("drive"); if (window.innerWidth < 768) setSideOpen(false); }}
+        onGbp={() => { setDrawer("gbp"); if (window.innerWidth < 768) setSideOpen(false); }}
+        onBrowser={() => { setDrawer("browser"); if (window.innerWidth < 768) setSideOpen(false); }}
+        onHelp={() => say('Upload a PDF or image, select a detected region or draw a box, then edit. Re-detection now preserves edited regions. Configure multilingual OCR and Coarena in Profile & settings.')}
+      />
+
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {/* top bar */}
+        <header className="safe-pt flex h-16 shrink-0 items-center gap-2 px-3 sm:px-5">
+          <button onClick={() => setSideOpen(true)} className="grid h-11 w-11 place-items-center rounded-full text-g-sub transition hover:bg-white/70 md:hidden" aria-label="Menu">
+            <Menu size={22} />
+          </button>
+          <button onClick={goHome} className="flex items-center gap-2 rounded-full px-3 py-1.5 transition hover:bg-white/70">
+            <span className="text-[22px] font-semibold tracking-tight text-g-ink">VisaHOBe</span>
+          </button>
+
+          {doc && (
+            <div className="ml-2 hidden min-w-0 items-center gap-2 text-sm text-g-sub sm:flex">
+              {doc.kind === "pdf" ? <FileText size={16} /> : <ImageIcon size={16} />}
+              <span className="max-w-[260px] truncate">{doc.name}</span>
+            </div>
+          )}
+          <div className="flex-1" />
+          {doc && (
+            <div className="relative">
+              <button
+                onClick={() => { setExportPages(doc.pages.map((_, i) => i)); setExportMode("flattened"); setExportOpen((v) => !v); }}
+                className="flex h-10 items-center gap-2 rounded-full bg-g-ink px-5 text-sm font-medium text-white transition hover:shadow-lg active:scale-95"
+              >
+                <Download size={16} /> Export {editedTotal > 0 && <span className="rounded-full bg-white/20 px-1.5 text-xs">{editedTotal}</span>} <ChevronDown size={14} />
+              </button>
+              {exportOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setExportOpen(false)} />
+                  <div className="pop-in absolute right-0 top-12 z-40 w-[min(22rem,calc(100vw-2rem))] origin-top-right rounded-2xl bg-white p-4 shadow-[0_8px_30px_rgba(0,0,0,.18)] ring-1 ring-black/5">
+                    <div className="text-sm font-semibold">Export pages</div>
+                    <div className="mt-2 max-h-36 space-y-1 overflow-y-auto">
+                      {doc.pages.map((p, i) => (
+                        <label key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-g-hover">
+                          <input type="checkbox" checked={exportPages.includes(i)} onChange={(e) => setExportPages((old) => e.target.checked ? [...old, i].sort((a, b) => a - b) : old.filter((v) => v !== i))} />
+                          Page {i + 1}{p.regions.some((r) => r.edited) ? <span className="ml-auto text-xs text-emerald-700">edited</span> : null}
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-3 border-t border-black/10 pt-3 text-xs font-medium uppercase tracking-wide text-g-sub">PDF output</div>
+                    <label className="mt-2 flex cursor-pointer gap-2 text-sm"><input type="radio" checked={exportMode === "flattened"} onChange={() => setExportMode("flattened")} /> Flattened page image</label>
+                    <label className="mt-2 flex cursor-pointer gap-2 text-sm"><input type="radio" checked={exportMode === "text-overlay"} onChange={() => setExportMode("text-overlay")} /> Selectable replacement text</label>
+                    {exportMode === "text-overlay" && <p className="mt-1 pl-6 text-xs leading-4 text-g-sub">Replacement text is vector/selectable; page artwork and original text remain rasterized.</p>}
+                    <div className="mt-4 flex gap-2">
+                      <button disabled={!exportPages.length} onClick={() => { void exportDoc(doc, "pdf", { pageIndices: exportPages, mode: exportMode }).catch((e) => say(e.message)); setExportOpen(false); }} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-g-ink px-3 py-2 text-sm text-white disabled:opacity-40"><FileText size={16} /> Export PDF</button>
+                      <button onClick={() => { void exportDoc(doc, "png", { pageIndices: [doc.pageIdx] }); setExportOpen(false); }} className="flex items-center justify-center gap-2 rounded-full bg-g-surface px-3 py-2 text-sm hover:bg-g-hover"><ImageIcon size={16} /> PNG</button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          <span className="hidden items-center gap-1.5 rounded-full bg-white/75 px-2.5 py-1 text-[11px] font-medium text-g-sub ring-1 ring-black/5 backdrop-blur sm:inline-flex" title={lastSavedAt ? `Saved locally at ${new Date(lastSavedAt).toLocaleTimeString()}` : "Local real-time mode"}><span className="live-dot" aria-hidden="true" />Live</span>
+          <button onClick={() => { setKeyDraft(apiKey); setBaseUrlDraft(apiBaseUrl); setModelDraft(modelId); setProviderDraft(provider); setSettingsOpen(true); }} aria-label="Profile and API settings" title="Profile and API settings" className="tactile grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#4285f4] via-[#9b72cb] to-[#d96570] text-sm font-medium text-white shadow-sm hover:scale-105">R</button>
+        </header>
+
+        {!doc || !page ? (
+          <Landing
+            onSubmit={handlePrompt}
+            onFiles={onFiles}
+            onSample={openSample}
+            onPickImage={() => landingImg.current?.click()}
+            onPickPdf={() => landingPdf.current?.click()}
+            disabled={!!busy || chatStreaming}
+            chatTurns={chatTurns}
+            chatStreaming={chatStreaming}
+          />
+        ) : (
+          <div className="safe-pb thin-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-5 lg:flex-row lg:overflow-visible">
+            {/* stage column */}
+            <section className="relative flex min-w-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:shrink">
+              <div className="no-scrollbar mb-2 flex max-w-full flex-nowrap items-center gap-0.5 self-center overflow-x-auto rounded-full sm:gap-1.5 bg-white/85 px-2 py-1.5 shadow-[0_2px_12px_rgba(60,64,67,.14)] ring-1 ring-black/5 backdrop-blur-xl">
+                <ToolBtn active={tool === "select"} onClick={() => setTool("select")} label="Select"><MousePointer2 size={17} /></ToolBtn>
+                <ToolBtn active={tool === "draw"} onClick={() => setTool("draw")} label="Draw box"><SquareDashed size={17} /></ToolBtn>
+                <Sep />
+                <IconBtn onClick={undo} disabled={!page.past.length} label="Undo"><Undo2 size={17} /></IconBtn>
+                <IconBtn onClick={redo} disabled={!page.future.length} label="Redo"><Redo2 size={17} /></IconBtn>
+                <Sep />
+                <button
+                  onPointerDown={() => setCompare(true)}
+                  onPointerUp={() => setCompare(false)}
+                  onPointerLeave={() => setCompare(false)}
+                  className={cn("flex h-10 shrink-0 select-none items-center gap-1.5 rounded-full px-2.5 text-sm transition sm:h-9 sm:px-3", compare ? "bg-g-active text-[#041e49]" : "text-g-ink hover:bg-g-hover")}
+                  title="Hold to see the original"
+                >
+                  <Eye size={17} /> <span className="hidden sm:inline">Hold to compare</span>
+                </button>
+                <Sep />
+                <IconBtn onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} label="Zoom out"><ZoomOut size={17} /></IconBtn>
+                <button onClick={() => setZoom(1)} className="h-10 w-10 shrink-0 text-center text-xs tabular-nums text-g-sub hover:text-g-ink sm:h-9 sm:w-12">{Math.round(zoom * 100)}%</button>
+                <IconBtn onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))} label="Zoom in"><ZoomIn size={17} /></IconBtn>
+              </div>
+
+              <div className="relative h-[50dvh] min-h-[280px] flex-none overflow-hidden rounded-3xl bg-white/45 ring-1 ring-black/5 backdrop-blur-sm lg:h-auto lg:min-h-0 lg:flex-1">
+                <Stage
+                  key={page.id}
+                  page={page}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  compare={compare}
+                  zoom={zoom}
+                  tool={tool}
+                  onDraw={drawRegion}
+                />
+                {tool === "draw" && (
+                  <div className="pop-in pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-g-ink px-4 py-2 text-sm text-white shadow-lg">
+                    Drag over the text you want to change
+                  </div>
+                )}
+                {doc.pages.length > 1 && (
+                  <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/90 px-1.5 py-1 shadow-lg ring-1 ring-black/5 backdrop-blur">
+                    <IconBtn onClick={() => setPageIdx(doc.pageIdx - 1)} disabled={doc.pageIdx === 0} label="Previous page"><ChevronLeft size={18} /></IconBtn>
+                    <span className="px-2 text-sm tabular-nums text-g-ink">{doc.pageIdx + 1} / {doc.pages.length}</span>
+                    <IconBtn onClick={() => setPageIdx(doc.pageIdx + 1)} disabled={doc.pageIdx === doc.pages.length - 1} label="Next page"><ChevronRight size={18} /></IconBtn>
+                  </div>
+                )}
+              </div>
+
+              <div className="mx-auto mt-3 w-full max-w-3xl">
+                {msg && (
+                  <div className="fade-up mb-2 flex items-start gap-3 rounded-2xl bg-white/90 px-4 py-3 text-sm leading-6 text-g-ink shadow-[0_2px_14px_rgba(60,64,67,.12)] ring-1 ring-black/5 backdrop-blur-xl">
+                    <span className="mt-0.5 shrink-0"><Sparkle size={18} /></span>
+                    <span className="flex-1">{msg}</span>
+                    <button onClick={() => setMsg(null)} className="text-g-sub hover:text-g-ink" aria-label="Dismiss"><X size={16} /></button>
+                  </div>
+                )}
+                <Composer
+                  placeholder='Ask VisaHOBe… e.g. replace "Austin" with "Denver"'
+                  onSubmit={handlePrompt}
+                  onFiles={onFiles}
+                  onSample={openSample}
+                  disabled={!!busy}
+                  chips={[
+                    { label: "Re-detect text", value: "re-detect" },
+                    { label: "Translate to Bangla", value: "Translate all detected text to Bangla" },
+                    { label: "Export PDF", value: "export" },
+                  ]}
+                />
+              </div>
+            </section>
+
+            {/* side panel */}
+            <aside ref={panelRef} className="h-[64dvh] min-h-[340px] shrink-0 scroll-mt-2 overflow-hidden rounded-3xl lg:h-auto lg:min-h-0 bg-white/80 shadow-[0_2px_20px_rgba(60,64,67,.12)] ring-1 ring-black/5 backdrop-blur-xl lg:w-[360px] lg:flex-none">
+              <EditPanel
+                page={page}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onChange={changeRegion}
+                onRegenerate={regenerate}
+                onReset={resetRegion}
+                onDelete={deleteRegion}
+                onRedetect={() => detect(doc.id, doc.pageIdx)}
+              />
+            </aside>
+          </div>
+        )}
+      </main>
+
+      <input ref={landingImg} type="file" accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ""; }} />
+      <input ref={landingPdf} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ""; }} />
+
+      {page?.status === "detecting" && (
+        <div className="fade-up pointer-events-none fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-g-ink px-5 py-2.5 text-sm text-white shadow-xl">
+          <Sparkle size={16} spin /> Reading text… {progress > 0 && progress < 1 ? `${Math.round(progress * 100)}%` : ""}
+        </div>
+      )}
+      {busy && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-white/50 backdrop-blur-sm">
+          <div className="pop-in flex items-center gap-3 rounded-full bg-white px-6 py-3 text-sm shadow-xl ring-1 ring-black/5">
+            <Sparkle size={20} spin /> {busy}
+          </div>
+        </div>
+      )}
+      {dropping && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-white/70 backdrop-blur-md">
+          <div className="pop-in rounded-[32px] border-2 border-dashed border-g-blue bg-white/80 px-14 py-12 text-center">
+            <Sparkle size={40} />
+            <div className="mt-3 text-xl text-g-ink">Drop an image or PDF to edit</div>
+          </div>
+        </div>
+      )}
+      <WorkspaceDrawers kind={drawer} onClose={() => setDrawer(null)} onUsePrompt={(promptText) => { void handlePrompt(promptText); }} />
+      {agentOpen && <AgentHub state={agentState} setState={setAgentState} apiKey={apiKey} apiBaseUrl={apiBaseUrl} modelId={modelId} documentText={agentDocumentText} onClose={() => setAgentOpen(false)} />}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/30 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSettingsOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="settings-title" className="sheet-up liquid-glass-strong thin-scroll max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-6 safe-pb sm:rounded-3xl">
+            <div className="flex items-start justify-between gap-4">
+              <div><h2 id="settings-title" className="text-xl font-semibold">Profile & settings</h2><p className="mt-1 text-sm text-g-sub">Configure local OCR and Coarena AI.</p></div>
+              <button onClick={() => setSettingsOpen(false)} aria-label="Close settings" className="rounded-full p-2 hover:bg-g-hover"><X size={18} /></button>
+            </div>
+            <div className="mt-5 grid grid-cols-3 gap-1 rounded-full bg-white/70 p-1 ring-1 ring-black/5">
+              <button type="button" onClick={() => { setProviderDraft("gateway"); setBaseUrlDraft(""); setKeyCheck(null); }} className={cn("tactile rounded-full py-2 text-xs font-medium", providerDraft === "gateway" ? "bg-g-ink text-white shadow-sm" : "text-g-sub hover:text-g-ink")}>Vercel GW</button>
+              <button type="button" onClick={() => { setProviderDraft("arena"); setBaseUrlDraft(""); setKeyCheck(null); }} className={cn("tactile rounded-full py-2 text-xs font-medium", providerDraft === "arena" ? "bg-g-ink text-white shadow-sm" : "text-g-sub hover:text-g-ink")}>Arena AI</button>
+              <button type="button" onClick={() => { setProviderDraft("coarena"); setBaseUrlDraft(""); setKeyCheck(null); }} className={cn("tactile rounded-full py-2 text-xs font-medium", providerDraft === "coarena" ? "bg-g-ink text-white shadow-sm" : "text-g-sub hover:text-g-ink")}>Coarena</button>
+            </div>
+            <label className="mt-4 block text-sm font-medium">{providerDraft === "gateway" ? "Vercel AI Gateway key" : providerDraft === "arena" ? "Arena AI API key" : "Coarena API key"}
+              <input type="password" autoComplete="off" value={keyDraft} onChange={(e) => { setKeyDraft(e.target.value); setKeyCheck(null); }} placeholder="Paste your API key" className="mt-2 w-full rounded-xl border border-black/15 px-3 py-2.5 font-mono text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20" />
+            </label>
+            <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">This browser-only app stores the key in this device’s local storage and sends it directly to Coarena for AI requests. Do not use a key you cannot expose to this browser. Documents are not sent unless you choose an AI edit; only detected text is included.</div>
+            <div className="mt-2 flex items-center gap-3">
+              <button disabled={loadingModels || (!keyDraft.trim() && !baseUrlDraft.trim())} onClick={checkApiKey} className="tactile rounded-full bg-g-surface px-4 py-2 text-sm hover:bg-g-hover disabled:opacity-40">{loadingModels ? "Loading…" : "Test connection"}</button>
+              {keyCheck && <span className="text-xs text-g-sub">{keyCheck}</span>}
+            </div>
+            <label className="mt-4 block text-sm font-medium">Proxy URL <span className="font-normal text-g-sub">(optional, e.g. /api/coarena)</span>
+              <input type="text" autoComplete="off" value={baseUrlDraft} onChange={(e) => setBaseUrlDraft(e.target.value)} placeholder={providerDraft === "gateway" ? "/api/gateway or " + GATEWAY_BASE_URL : providerDraft === "arena" ? ARENA_BASE_URL : COARENA_BASE_URL} className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20" />
+            </label>
+            <label className="mt-4 block text-sm font-medium">AI Model <span className="font-normal text-g-sub">(auto-picks free if blank)</span>
+              {models.length > 0 ? (
+                <select value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm">
+                  <option value="">{providerDraft === "gateway" ? "openai/gpt-4o-mini" : providerDraft === "arena" ? "arena-auto" : "Auto (first free model)"}</option>
+                  {models.map((m) => <option key={m.id} value={m.id}>{m.id}{m.free ? " (free)" : ""}</option>)}
+                </select>
+              ) : (
+                <input type="text" autoComplete="off" value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} placeholder={providerDraft === "gateway" ? "openai/gpt-4o-mini" : providerDraft === "arena" ? "arena-auto" : "Auto (first free model)"} className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20" />
+              )}
+            </label>
+            <label className="mt-5 block text-sm font-medium">OCR languages
+              <select value={ocrLanguage} onChange={(e) => setOcrLanguageState(e.target.value as OcrLanguage)} className="mt-2 block w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm">
+                <option value="eng">English</option><option value="eng+ben">English + Bangla</option><option value="eng+hin">English + Hindi</option><option value="eng+ara">English + Arabic</option>
+              </select>
+            </label>
+            <p className="mt-2 text-xs leading-5 text-g-sub">First use of a language downloads its OCR model. A connection is required for the initial download.</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button onClick={() => { setKeyDraft(""); setKeyCheck(null); }} className="mr-auto rounded-full px-4 py-2 text-sm text-red-700 hover:bg-red-50">Clear key</button>
+              <button onClick={() => setSettingsOpen(false)} className="rounded-full px-4 py-2 text-sm hover:bg-g-hover">Cancel</button>
+              <button onClick={saveSettings} className="rounded-full bg-g-ink px-5 py-2 text-sm font-medium text-white hover:opacity-90">Save</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Landing({
+  onSubmit, onFiles, onSample, onPickImage, onPickPdf, disabled, chatTurns, chatStreaming,
+}: {
+  onSubmit: (t: string) => void;
+  onFiles: (f: FileList | File[]) => void;
+  onSample: () => void;
+  onPickImage: () => void;
+  onPickPdf: () => void;
+  disabled: boolean;
+  chatTurns: { id: string; role: "user" | "assistant"; content: string }[];
+  chatStreaming: boolean;
+}) {
+  const greetingText = "Ask anything or drop a file to begin";
+  const [typed, setTyped] = useState("");
+  const [showGreeting, setShowGreeting] = useState(true);
+
+  useEffect(() => {
+    let i = 0;
+    const typeTimer = window.setInterval(() => {
+      i += 1;
+      setTyped(greetingText.slice(0, i));
+      if (i >= greetingText.length) window.clearInterval(typeTimer);
+    }, 38);
+    const hideTimer = window.setTimeout(() => setShowGreeting(false), 5000);
+    return () => {
+      window.clearInterval(typeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
+
+  const cards = [
+    { icon: <Wand2 size={20} />, title: "Try a sample poster", sub: "See detect → edit → inpaint in one click", on: onSample, color: "#4285f4" },
+    { icon: <ImagePlus size={20} />, title: "Edit text in an image", sub: "PNG, JPG or WebP screenshots, photos, flyers", on: onPickImage, color: "#9b72cb" },
+    { icon: <FileText size={20} />, title: "Edit text in a PDF", sub: "Vector or scanned, every page supported", on: onPickPdf, color: "#d96570" },
+  ];
+
+  const visaChips = [
+    { label: "Passport Checklist", value: "Create a complete visa applicant document checklist (passport, bank statement, photo, cover letter, NOC) in Bangla & English." },
+    { label: "SOP / Cover Letter", value: "Draft a professional embassy-ready visa cover letter template for an Applicant with placeholders clearly marked." },
+    { label: "NOC Draft", value: "Prepare a formal No Objection Certificate (NOC) draft for a working Applicant applying for a tourist/business visa." },
+    { label: "Embassy Plan", value: "Give me a step-by-step visa submission workflow from Applicant intake to biometric appointment and decision tracking." },
+  ];
+
+  const hasChat = chatTurns.length > 0;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Upper section: Desktop-only quick action cards + scrollable middle chat area */}
+      <div className="thin-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-3 pb-4 sm:px-6">
+        <div className="flex w-full max-w-[820px] flex-1 flex-col">
+          {/* Upper cards section (desktop only) */}
+          {!hasChat && (
+            <div className="mb-4 grid grid-cols-1 gap-2 sm:mb-6 sm:grid-cols-3 sm:gap-3">
+              {cards.map((c, i) => (
+                <button
+                  key={c.title}
+                  onClick={c.on}
+                  style={{ animationDelay: `${80 + i * 65}ms` }}
+                  className="fade-up liquid-glass tactile group flex flex-row-reverse items-center justify-end gap-3 rounded-2xl p-3 text-left hover:-translate-y-1 hover:shadow-[0_14px_34px_rgba(60,64,67,.16)] sm:min-h-[118px] sm:flex-col sm:items-stretch sm:justify-between sm:gap-0 sm:rounded-3xl sm:p-4"
+                >
+                  <span className="min-w-0 flex-1 text-[15px] leading-snug text-g-ink sm:flex-none">
+                    {c.title}
+                    <span className="mt-1 block text-[13px] leading-snug text-g-sub">{c.sub}</span>
+                  </span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white transition group-hover:scale-110 sm:h-9 sm:w-9 sm:self-end" style={{ background: c.color }}>
+                    {c.icon}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Middle canvas: auto-fading animated greeting OR live real-time chat stream */}
+          {!hasChat ? (
+            <div className="my-auto flex flex-col items-center justify-center py-4 text-center sm:py-8">
+              <div
+                aria-hidden={!showGreeting}
+                className={cn(
+                  "float-greeting overflow-hidden px-2 text-center",
+                  showGreeting ? "max-h-28 opacity-100" : "max-h-0 -translate-y-4 opacity-0 pointer-events-none"
+                )}
+              >
+                <h1 className="inline-flex items-center justify-center text-[26px] font-medium leading-tight tracking-tight sm:text-[38px]">
+                  <span className="g-gradient-text">{typed}</span>
+                  <span className="caret-blink ml-1 inline-block h-[0.9em] w-[2.5px] rounded-full bg-g-blue align-middle" />
+                </h1>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 space-y-3 pb-2">
+              {chatTurns.map((turn) => (
+                <article
+                  key={turn.id}
+                  className={cn(
+                    "fade-up whitespace-pre-wrap rounded-3xl px-5 py-3.5 text-[15px] leading-6",
+                    turn.role === "user"
+                      ? "ml-auto max-w-[85%] bg-g-ink text-white shadow-sm"
+                      : "liquid-glass mr-auto max-w-[92%] text-g-ink"
+                  )}
+                >
+                  {turn.content || (
+                    <span className="inline-flex items-center gap-2 text-sm text-g-sub">
+                      <Sparkle size={16} spin /> Thinking…
+                    </span>
+                  )}
+                </article>
+              ))}
+              {chatStreaming && <div className="h-2" />}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Fixed footer prompt dock */}
+      <footer className="safe-pb shrink-0 border-t border-black/5 bg-white/40 px-3 pt-2.5 pb-3 backdrop-blur-xl sm:px-6">
+        <div className="mx-auto w-full max-w-[820px]">
+          <Composer
+            placeholder="Message VisaHOBe or upload a file…"
+            onSubmit={onSubmit}
+            onFiles={onFiles}
+            onSample={onSample}
+            disabled={disabled}
+            chips={!hasChat ? visaChips : undefined}
+          />
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function ToolBtn({ active, onClick, label, children }: { active: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm transition sm:h-9 sm:px-3", active ? "bg-g-active text-[#041e49]" : "text-g-ink hover:bg-g-hover")}
+    >
+      {children}
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+}
+function IconBtn({ onClick, disabled, label, children }: { onClick: () => void; disabled?: boolean; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      className="grid h-10 w-9 shrink-0 place-items-center rounded-full text-g-ink transition hover:bg-g-hover disabled:opacity-30 disabled:hover:bg-transparent sm:h-9"
+    >
+      {children}
+    </button>
+  );
+}
+const Sep = () => <div className="mx-0.5 h-5 w-px shrink-0 bg-black/10" />;
