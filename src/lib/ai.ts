@@ -5,11 +5,13 @@ export interface AiChange {
   text: string;
 }
 
+export type AiProvider = "gateway" | "nearai" | "abliteration" | "arena" | "coarena";
+
 export interface AiConnectionOptions {
   apiKey: string;
   baseUrl?: string | undefined;
   modelId?: string | undefined;
-  provider?: "gateway" | "arena" | "coarena" | undefined;
+  provider?: AiProvider | undefined;
 }
 
 export interface CoarenaModel {
@@ -25,11 +27,19 @@ export interface ChatTurn {
 export const ARENA_BASE_URL = "https://api.arena.ai/v1";
 export const COARENA_BASE_URL = "https://coarena.ai/api/v1";
 export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
+export const NEAR_AI_BASE_URL = "https://cloud-api.near.ai/v1";
+export const ABLITERATION_BASE_URL = "https://api.abliteration.ai/v1";
 
-function normalizeBase(baseUrl?: string, provider?: "gateway" | "arena" | "coarena") {
+function usesServerProxy(provider?: AiProvider, baseUrl?: string) {
+  return ["gateway", "nearai", "abliteration"].includes(provider ?? "") && !baseUrl?.trim();
+}
+
+function normalizeBase(baseUrl?: string, provider?: AiProvider) {
   const clean = (baseUrl ?? "").trim().replace(/\/+$/, "");
   if (clean) return clean;
   if (provider === "gateway") return "/api/gateway";
+  if (provider === "nearai") return "/api/nearai";
+  if (provider === "abliteration") return "/api/abliteration";
   return provider === "coarena" ? COARENA_BASE_URL : ARENA_BASE_URL;
 }
 
@@ -42,25 +52,33 @@ function authHeaders(apiKey: string, extra?: Record<string, string>) {
 export async function fetchCoarenaModels(
   apiKey: string,
   baseUrl?: string,
-  provider?: "gateway" | "arena" | "coarena",
+  provider?: AiProvider,
 ): Promise<CoarenaModel[]> {
   const base = normalizeBase(baseUrl, provider);
   const response = await fetch(`${base}/models`, {
-    headers: provider === "gateway" && !baseUrl?.trim() ? {} : authHeaders(apiKey),
+    headers: usesServerProxy(provider, baseUrl) ? {} : authHeaders(apiKey),
   });
-  if (!response.ok) throw new Error(`Could not load models (${response.status}).`);
-  const payload = (await response.json()) as { data?: { id?: unknown }[] };
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { id?: unknown }[];
+    error?: string | { message?: string };
+  };
+  if (!response.ok) {
+    const detail = typeof payload.error === "string" ? payload.error : payload.error?.message;
+    throw new Error(detail || `Could not load models (${response.status}).`);
+  }
   const data = Array.isArray(payload?.data) ? payload.data : [];
   return data
     .map((m) => String(m?.id ?? "").trim())
     .filter(Boolean)
-    .map((id: string) => ({ id, free: /free|auto/i.test(id) }));
+    .map((id: string) => ({ id, free: /free/i.test(id) }));
 }
 
 async function resolveModel(options: AiConnectionOptions) {
   const preferred = (options.modelId ?? "").trim();
   if (preferred) return preferred;
   if (options.provider === "gateway") return "openai/gpt-4o-mini";
+  if (options.provider === "nearai") return "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated";
+  if (options.provider === "abliteration") return "abliterated-model-large-flash";
   if ((options.provider ?? "arena") === "arena" && !options.baseUrl?.includes("coarena")) {
     return "arena-auto";
   }
@@ -86,10 +104,9 @@ export async function streamChatReply(
 
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
-    headers:
-      options.provider === "gateway" && !options.baseUrl?.trim()
-        ? { "Content-Type": "application/json" }
-        : authHeaders(options.apiKey, { "Content-Type": "application/json" }),
+    headers: usesServerProxy(options.provider, options.baseUrl)
+      ? { "Content-Type": "application/json" }
+      : authHeaders(options.apiKey, { "Content-Type": "application/json" }),
     body: JSON.stringify({
       model,
       temperature: 0.4,
@@ -158,7 +175,7 @@ export async function requestDocumentEdits(
   apiKey: string,
   prompt: string,
   regions: Region[],
-  options?: { baseUrl?: string; modelId?: string; provider?: "gateway" | "arena" | "coarena" },
+  options?: { baseUrl?: string; modelId?: string; provider?: AiProvider },
 ) {
   const base = normalizeBase(options?.baseUrl, options?.provider);
   const available = regions.map(({ id, text, newText, edited }) => ({
@@ -174,10 +191,9 @@ export async function requestDocumentEdits(
 
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
-    headers:
-      options?.provider === "gateway" && !options.baseUrl?.trim()
-        ? { "Content-Type": "application/json" }
-        : authHeaders(apiKey, { "Content-Type": "application/json" }),
+    headers: usesServerProxy(options?.provider, options?.baseUrl)
+      ? { "Content-Type": "application/json" }
+      : authHeaders(apiKey, { "Content-Type": "application/json" }),
     body: JSON.stringify({
       model: chosenModel,
       temperature: 0.1,
@@ -233,11 +249,7 @@ export async function requestDocumentEdits(
   );
 }
 
-export async function verifyCoarenaKey(
-  apiKey: string,
-  baseUrl?: string,
-  provider?: "gateway" | "arena" | "coarena",
-) {
+export async function verifyCoarenaKey(apiKey: string, baseUrl?: string, provider?: AiProvider) {
   await fetchCoarenaModels(apiKey, baseUrl, provider);
   return true;
 }

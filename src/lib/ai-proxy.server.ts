@@ -32,6 +32,22 @@ export const PROXIES = {
     unsupportedMessage: "Unsupported Arena proxy path.",
     stream: true,
   },
+  nearai: {
+    upstream: "https://cloud-api.near.ai/v1",
+    envKey: "NEAR_AI_API_KEY",
+    allowed: ["/models", "/chat/completions", "/responses"],
+    missingKeyMessage: "Server NEAR_AI_API_KEY is not configured.",
+    unsupportedMessage: "Unsupported NEAR AI path.",
+    stream: true,
+  },
+  abliteration: {
+    upstream: "https://api.abliteration.ai/v1",
+    envKey: "ABLITERATION_API_KEY",
+    allowed: ["/models", "/chat/completions", "/responses"],
+    missingKeyMessage: "Server ABLITERATION_API_KEY is not configured.",
+    unsupportedMessage: "Unsupported Abliteration path.",
+    stream: true,
+  },
   coarena: {
     upstream: "https://coarena.ai/api/v1",
     envKey: "COARENA_API_KEY",

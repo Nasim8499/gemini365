@@ -11,9 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiNeonRouteImport } from './routes/api/neon'
+import { Route as ApiAbliterationSplatRouteImport } from './routes/api/abliteration.$'
 import { Route as ApiArenaSplatRouteImport } from './routes/api/arena.$'
 import { Route as ApiCoarenaSplatRouteImport } from './routes/api/coarena.$'
 import { Route as ApiGatewaySplatRouteImport } from './routes/api/gateway.$'
+import { Route as ApiNearaiSplatRouteImport } from './routes/api/nearai.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const ApiNeonRoute = ApiNeonRouteImport.update({
   id: '/api/neon',
   path: '/api/neon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAbliterationSplatRoute = ApiAbliterationSplatRouteImport.update({
+  id: '/api/abliteration/$',
+  path: '/api/abliteration/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiArenaSplatRoute = ApiArenaSplatRouteImport.update({
@@ -40,50 +47,78 @@ const ApiGatewaySplatRoute = ApiGatewaySplatRouteImport.update({
   path: '/api/gateway/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNearaiSplatRoute = ApiNearaiSplatRouteImport.update({
+  id: '/api/nearai/$',
+  path: '/api/nearai/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/neon': typeof ApiNeonRoute
+  '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
+  '/api/nearai/$': typeof ApiNearaiSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/neon': typeof ApiNeonRoute
+  '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
+  '/api/nearai/$': typeof ApiNearaiSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/neon': typeof ApiNeonRoute
+  '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
+  '/api/nearai/$': typeof ApiNearaiSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/api/neon' | '/api/arena/$' | '/api/coarena/$' | '/api/gateway/$'
+    | '/'
+    | '/api/neon'
+    | '/api/abliteration/$'
+    | '/api/arena/$'
+    | '/api/coarena/$'
+    | '/api/gateway/$'
+    | '/api/nearai/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/neon' | '/api/arena/$' | '/api/coarena/$' | '/api/gateway/$'
+  to:
+    | '/'
+    | '/api/neon'
+    | '/api/abliteration/$'
+    | '/api/arena/$'
+    | '/api/coarena/$'
+    | '/api/gateway/$'
+    | '/api/nearai/$'
   id:
     | '__root__'
     | '/'
     | '/api/neon'
+    | '/api/abliteration/$'
     | '/api/arena/$'
     | '/api/coarena/$'
     | '/api/gateway/$'
+    | '/api/nearai/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiNeonRoute: typeof ApiNeonRoute
+  ApiAbliterationSplatRoute: typeof ApiAbliterationSplatRoute
   ApiArenaSplatRoute: typeof ApiArenaSplatRoute
   ApiCoarenaSplatRoute: typeof ApiCoarenaSplatRoute
   ApiGatewaySplatRoute: typeof ApiGatewaySplatRoute
+  ApiNearaiSplatRoute: typeof ApiNearaiSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -100,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/api/neon'
       fullPath: '/api/neon'
       preLoaderRoute: typeof ApiNeonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/abliteration/$': {
+      id: '/api/abliteration/$'
+      path: '/api/abliteration/$'
+      fullPath: '/api/abliteration/$'
+      preLoaderRoute: typeof ApiAbliterationSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/arena/$': {
@@ -123,15 +165,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGatewaySplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/nearai/$': {
+      id: '/api/nearai/$'
+      path: '/api/nearai/$'
+      fullPath: '/api/nearai/$'
+      preLoaderRoute: typeof ApiNearaiSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiNeonRoute: ApiNeonRoute,
+  ApiAbliterationSplatRoute: ApiAbliterationSplatRoute,
   ApiArenaSplatRoute: ApiArenaSplatRoute,
   ApiCoarenaSplatRoute: ApiCoarenaSplatRoute,
   ApiGatewaySplatRoute: ApiGatewaySplatRoute,
+  ApiNearaiSplatRoute: ApiNearaiSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
