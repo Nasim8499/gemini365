@@ -30,6 +30,7 @@ import WorkspaceDrawers, { type DrawerKind } from "./WorkspaceDrawers";
 import Sparkle from "./Sparkle";
 import Stage from "./Stage";
 import LaunchDashboard from "./LaunchDashboard";
+import LinkText from "./LinkText";
 import { analyzeRegion } from "../lib/analyze";
 import { detectRegions, docFromCanvas, docFromFile, exportDoc, regionFromBox } from "../lib/docs";
 import { onOcrProgress, setOcrLanguage, type OcrLanguage } from "../lib/ocr";
@@ -38,17 +39,21 @@ import {
   ARENA_BASE_URL,
   COARENA_BASE_URL,
   GATEWAY_BASE_URL,
+  NEAR_AI_BASE_URL,
+  ABLITERATION_BASE_URL,
   fetchCoarenaModels,
   requestDocumentEdits,
   streamChatReply,
   verifyCoarenaKey,
   type ChatTurn,
   type CoarenaModel,
+  type AiProvider,
 } from "../lib/ai";
 import { makeSampleCanvas } from "../lib/sample";
 import type { Box, Doc, PageData, Region } from "../lib/types";
 import { cn } from "../utils/cn";
 import { AGENT_STORAGE_KEY, parseAgentState, type AgentState } from "../lib/agent";
+import { VISA_AGENT_INSTRUCTIONS, visaModeForPrompt } from "../lib/visa-guidance";
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const readSetting = (key: string) => {
@@ -83,11 +88,13 @@ export default function App() {
     { id: string; role: "user" | "assistant"; content: string }[]
   >([]);
   const [chatStreaming, setChatStreaming] = useState(false);
-  const [provider, setProvider] = useState<"gateway" | "arena" | "coarena">(() => {
+  const [provider, setProvider] = useState<AiProvider>(() => {
     const saved = readSetting("visahobe.ai-provider");
-    return saved === "coarena" || saved === "arena" ? saved : "gateway";
+    return ["gateway", "nearai", "abliteration", "arena", "coarena"].includes(saved ?? "")
+      ? (saved as AiProvider)
+      : "gateway";
   });
-  const [providerDraft, setProviderDraft] = useState<"gateway" | "arena" | "coarena">(provider);
+  const [providerDraft, setProviderDraft] = useState<AiProvider>(provider);
   const [agentState, setAgentState] = useState<AgentState>(() =>
     parseAgentState(readSetting(AGENT_STORAGE_KEY)),
   );
@@ -125,8 +132,8 @@ export default function App() {
         )
         .filter(Boolean)
         .join("\n")
-        .slice(0, 12000) ?? "",
-    [doc],
+        .slice(0, provider === "nearai" || provider === "abliteration" ? 300_000 : 12_000) ?? "",
+    [doc, provider],
   );
 
   const say = useCallback((text: string) => {
@@ -381,7 +388,9 @@ export default function App() {
     setChatStreaming(true);
 
     const hasAi = Boolean(
-      apiKey.trim() || apiBaseUrl.trim() || (provider === "gateway" && !apiBaseUrl.trim()),
+      apiKey.trim() ||
+      apiBaseUrl.trim() ||
+      (["gateway", "nearai", "abliteration"].includes(provider) && !apiBaseUrl.trim()),
     );
     if (!hasAi) {
       const lower = userText.toLowerCase();
@@ -400,8 +409,7 @@ export default function App() {
     const history: ChatTurn[] = [
       {
         role: "system",
-        content:
-          "You are VisaHOBe Intelligence, a careful immigration-information and document-preparation assistant for Bengali and English speakers. Provide structured country-specific visa pathway comparisons, eligibility checklists, and drafts of SOPs, cover letters, and appeals based only on user-provided facts. For URLs, be transparent if you cannot access the page; ask the user to paste its text, and distinguish official source facts from assumptions. Never invent rules, citations, dates, identity facts, approvals, or legal guarantees. Immigration rules change: recommend confirming requirements with the relevant embassy or qualified licensed counsel.",
+        content: `${VISA_AGENT_INSTRUCTIONS}\n\nFor this request, use the ${visaModeForPrompt(userText) ?? "general"} guidance mode. You may draft SOPs, cover letters, and appeal letters only from user-provided facts. Do not imply legal representation or guaranteed outcomes.`,
       },
       ...chatTurns.slice(-12).map((m) => ({ role: m.role, content: m.content })),
       { role: "user", content: userText },
@@ -449,6 +457,16 @@ export default function App() {
         openSample();
         return;
       }
+      await runRealtimeChat(t);
+      return;
+    }
+    if (
+      (visaModeForPrompt(t) ||
+        /\b(visa|immigration|embassy|attestation|apostille|BDT|IELTS|resume|CV|PCC|BMET)\b/i.test(
+          t,
+        )) &&
+      !/^(please\s+)?(replace|change|swap|edit)\b/i.test(t)
+    ) {
       await runRealtimeChat(t);
       return;
     }
@@ -641,7 +659,7 @@ export default function App() {
   };
 
   const checkApiKey = async () => {
-    setKeyCheck("Checking key with Coarena…");
+    setKeyCheck("Checking AI connection and available models…");
     setLoadingModels(true);
     try {
       const list = await fetchCoarenaModels(keyDraft.trim(), baseUrlDraft.trim(), providerDraft);
@@ -1005,6 +1023,36 @@ export default function App() {
                     </button>
                   </div>
                 )}
+                {chatTurns.length > 0 && (
+                  <div className="thin-scroll mb-2 max-h-56 space-y-2 overflow-y-auto rounded-2xl bg-white/65 p-3 ring-1 ring-black/5">
+                    {chatTurns.slice(-6).map((turn) => (
+                      <div
+                        key={turn.id}
+                        className={cn(
+                          "rounded-xl px-3 py-2 text-sm leading-5",
+                          turn.role === "user"
+                            ? "ml-auto max-w-[88%] bg-g-ink text-white"
+                            : "mr-auto max-w-[96%] bg-white text-g-ink shadow-sm",
+                        )}
+                      >
+                        {turn.role === "assistant" && (
+                          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-g-blue">
+                            Rahim AI · NSpace VisaHOBe
+                          </div>
+                        )}
+                        {turn.content ? (
+                          turn.role === "assistant" ? (
+                            <LinkText text={turn.content} />
+                          ) : (
+                            turn.content
+                          )
+                        ) : (
+                          <span className="text-g-sub">Thinking…</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <Composer
                   placeholder='Ask VisaHOBe… e.g. replace "Austin" with "Denver"'
                   onSubmit={handlePrompt}
@@ -1104,6 +1152,7 @@ export default function App() {
           apiKey={apiKey}
           apiBaseUrl={apiBaseUrl}
           modelId={modelId}
+          provider={provider}
           documentText={agentDocumentText}
           onClose={() => setAgentOpen(false)}
         />
@@ -1137,12 +1186,14 @@ export default function App() {
                 <X size={18} />
               </button>
             </div>
-            <div className="mt-5 grid grid-cols-3 gap-1 rounded-full bg-white/70 p-1 ring-1 ring-black/5">
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-white/70 p-1 ring-1 ring-black/5 sm:grid-cols-5">
               <button
                 type="button"
                 onClick={() => {
                   setProviderDraft("gateway");
                   setBaseUrlDraft("");
+                  setModelDraft("");
+                  setModels([]);
                   setKeyCheck(null);
                 }}
                 className={cn(
@@ -1157,8 +1208,46 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
+                  setProviderDraft("nearai");
+                  setBaseUrlDraft("");
+                  setModelDraft("");
+                  setModels([]);
+                  setKeyCheck(null);
+                }}
+                className={cn(
+                  "tactile rounded-full py-2 text-xs font-medium",
+                  providerDraft === "nearai"
+                    ? "bg-g-ink text-white shadow-sm"
+                    : "text-g-sub hover:text-g-ink",
+                )}
+              >
+                NEAR AI
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProviderDraft("abliteration");
+                  setBaseUrlDraft("");
+                  setModelDraft("");
+                  setModels([]);
+                  setKeyCheck(null);
+                }}
+                className={cn(
+                  "tactile rounded-full py-2 text-xs font-medium",
+                  providerDraft === "abliteration"
+                    ? "bg-g-ink text-white shadow-sm"
+                    : "text-g-sub hover:text-g-ink",
+                )}
+              >
+                Abliteration
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setProviderDraft("arena");
                   setBaseUrlDraft("");
+                  setModelDraft("");
+                  setModels([]);
                   setKeyCheck(null);
                 }}
                 className={cn(
@@ -1175,6 +1264,8 @@ export default function App() {
                 onClick={() => {
                   setProviderDraft("coarena");
                   setBaseUrlDraft("");
+                  setModelDraft("");
+                  setModels([]);
                   setKeyCheck(null);
                 }}
                 className={cn(
@@ -1187,33 +1278,52 @@ export default function App() {
                 Coarena
               </button>
             </div>
-            <label className="mt-4 block text-sm font-medium">
-              {providerDraft === "gateway"
-                ? "Vercel AI Gateway key"
-                : providerDraft === "arena"
-                  ? "Arena AI API key"
-                  : "Coarena API key"}
-              <input
-                type="password"
-                autoComplete="off"
-                value={keyDraft}
-                onChange={(e) => {
-                  setKeyDraft(e.target.value);
-                  setKeyCheck(null);
-                }}
-                placeholder="Paste your API key"
-                className="mt-2 w-full rounded-xl border border-black/15 px-3 py-2.5 font-mono text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
-              />
-            </label>
+            {providerDraft === "nearai" || providerDraft === "abliteration" ? (
+              <div className="mt-4 rounded-xl bg-g-surface px-3 py-3 text-sm leading-5">
+                <div className="font-medium">Server-side API key</div>
+                <p className="mt-1 text-xs text-g-sub">
+                  Add {providerDraft === "nearai" ? "NEAR_AI_API_KEY" : "ABLITERATION_API_KEY"} to
+                  the hosting environment. The key stays on the server and is never stored in this
+                  browser.
+                </p>
+              </div>
+            ) : (
+              <label className="mt-4 block text-sm font-medium">
+                {providerDraft === "gateway"
+                  ? "Optional Gateway key override"
+                  : providerDraft === "arena"
+                    ? "Arena AI API key"
+                    : "Coarena API key"}
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={keyDraft}
+                  onChange={(e) => {
+                    setKeyDraft(e.target.value);
+                    setKeyCheck(null);
+                  }}
+                  placeholder="Paste your API key"
+                  className="mt-2 w-full rounded-xl border border-black/15 px-3 py-2.5 font-mono text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
+                />
+              </label>
+            )}
             <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
-              This browser-only app stores the key in this device’s local storage and sends it
-              directly to Coarena for AI requests. Do not use a key you cannot expose to this
-              browser. Documents are not sent unless you choose an AI edit; only detected text is
-              included.
+              {providerDraft === "gateway"
+                ? "Gateway requests use the server proxy and deployment AI_GATEWAY_API_KEY when no override is entered. Model availability and pricing depend on the Gateway account; load its catalog with Test connection."
+                : providerDraft === "nearai"
+                  ? "NEAR AI calls stay server-side using NEAR_AI_API_KEY. The selected DeepSeek V4.1 Flash 1017 abliteration model is documented at 1,048,576 context tokens; plan and account limits still apply."
+                  : providerDraft === "abliteration"
+                    ? "Abliteration.ai calls stay server-side using ABLITERATION_API_KEY. Its hosted Flash model is documented at 1,048,576 context tokens and has reduced refusals, not guaranteed unrestricted behavior."
+                    : "This browser stores the API key locally and sends it directly to the selected provider. Do not use a key you cannot expose to this browser. For document edits, only detected text is included."}
             </div>
             <div className="mt-2 flex items-center gap-3">
               <button
-                disabled={loadingModels || (!keyDraft.trim() && !baseUrlDraft.trim())}
+                disabled={
+                  loadingModels ||
+                  (!keyDraft.trim() &&
+                    !baseUrlDraft.trim() &&
+                    !["gateway", "nearai", "abliteration"].includes(providerDraft))
+                }
                 onClick={checkApiKey}
                 className="tactile rounded-full bg-g-surface px-4 py-2 text-sm hover:bg-g-hover disabled:opacity-40"
               >
@@ -1232,15 +1342,20 @@ export default function App() {
                 placeholder={
                   providerDraft === "gateway"
                     ? "/api/gateway or " + GATEWAY_BASE_URL
-                    : providerDraft === "arena"
-                      ? ARENA_BASE_URL
-                      : COARENA_BASE_URL
+                    : providerDraft === "nearai"
+                      ? "/api/nearai or " + NEAR_AI_BASE_URL
+                      : providerDraft === "abliteration"
+                        ? "/api/abliteration or " + ABLITERATION_BASE_URL
+                        : providerDraft === "arena"
+                          ? ARENA_BASE_URL
+                          : COARENA_BASE_URL
                 }
                 className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
               />
             </label>
             <label className="mt-4 block text-sm font-medium">
-              AI Model <span className="font-normal text-g-sub">(auto-picks free if blank)</span>
+              AI Model{" "}
+              <span className="font-normal text-g-sub">(provider access and pricing vary)</span>
               {models.length > 0 ? (
                 <select
                   value={modelDraft}
@@ -1250,9 +1365,13 @@ export default function App() {
                   <option value="">
                     {providerDraft === "gateway"
                       ? "openai/gpt-4o-mini"
-                      : providerDraft === "arena"
-                        ? "arena-auto"
-                        : "Auto (first free model)"}
+                      : providerDraft === "nearai"
+                        ? "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated"
+                        : providerDraft === "abliteration"
+                          ? "abliterated-model-large-flash"
+                          : providerDraft === "arena"
+                            ? "arena-auto"
+                            : "Auto (first free model)"}
                   </option>
                   {models.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -1270,14 +1389,23 @@ export default function App() {
                   placeholder={
                     providerDraft === "gateway"
                       ? "openai/gpt-4o-mini"
-                      : providerDraft === "arena"
-                        ? "arena-auto"
-                        : "Auto (first free model)"
+                      : providerDraft === "nearai"
+                        ? "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated"
+                        : providerDraft === "abliteration"
+                          ? "abliterated-model-large-flash"
+                          : providerDraft === "arena"
+                            ? "arena-auto"
+                            : "Auto (first free model)"
                   }
                   className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
                 />
               )}
             </label>
+            <p className="mt-2 text-xs leading-5 text-g-sub">
+              Load the provider’s model catalog with Test connection. GPT-4 is proprietary, not open
+              source; open-weight access and free tiers depend on your provider. No specific 120B
+              model or “unrestricted” behavior is guaranteed.
+            </p>
             <label className="mt-5 block text-sm font-medium">
               OCR languages
               <select
@@ -1450,10 +1578,16 @@ function Landing({
                 >
                   {turn.role === "assistant" && (
                     <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-g-blue">
-                      VisaHOBe AI Intelligence
+                      Rahim AI · NSpace VisaHOBe
                     </div>
                   )}
-                  {turn.content || (
+                  {turn.content ? (
+                    turn.role === "assistant" ? (
+                      <LinkText text={turn.content} />
+                    ) : (
+                      turn.content
+                    )
+                  ) : (
                     <span className="inline-flex items-center gap-2 text-sm text-g-sub">
                       <Sparkle size={16} spin /> Thinking…
                     </span>
