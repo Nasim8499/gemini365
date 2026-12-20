@@ -1,0 +1,11 @@
+{
+  "applicant_name": "TEST APPLICANT",
+  "destination": "Exampleland",
+  "travel_dates": {
+    "start": "2030-01-10",
+    "end": "2030-01-15"
+  },
+  "stays_and_transit": [],
+  "booking_status": "proposed",
+  "source": ""
+}

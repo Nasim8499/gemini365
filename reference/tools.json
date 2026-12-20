@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "tool_policy": "Check the runtime tool list for every task; a skill is guidance, not tool access.",
+  "tools": [
+    {
+      "task_group": "image and PDF handling",
+      "tools": ["image viewer", "image crop/export", "PDF reader/export"],
+      "fallback": "Give manual steps or structured text; state that no file was edited or exported."
+    },
+    {
+      "task_group": "passport data extraction",
+      "tools": ["local OCR", "image viewer"],
+      "fallback": "Ask the user to transcribe only the required fields; keep unknown characters blank."
+    },
+    {
+      "task_group": "visa requirement checking",
+      "tools": ["official-source browser or user-provided official source"],
+      "fallback": "Mark every current requirement TODO: verify and include source plus checked date fields."
+    },
+    {
+      "task_group": "letter drafting",
+      "tools": ["text editor or response composer"],
+      "fallback": "Return a plain-text draft and identify fields the user must complete."
+    },
+    {
+      "task_group": "appointment or application actions",
+      "tools": ["authenticated official portal controlled by the applicant"],
+      "fallback": "Provide a personal reminder or action checklist; never claim a booking or submission."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "allowed_operations": [
+    "read genuine client-provided document fields with consent",
+    "crop or rotate without changing document content",
+    "improve scan contrast while preserving an unchanged source copy",
+    "convert a PDF page to an image",
+    "draft truthful letters from user-provided facts",
+    "create a clearly fictional specimen with visible SPECIMEN — NOT VALID marking"
+  ],
+  "disallowed_operations": [
+    "fabricate or alter passport, visa, bank, employment, booking, or appointment evidence",
+    "imitate a government or financial-institution document",
+    "add or reproduce official seals, stamps, signatures, barcodes, QR codes, MRZs, or security patterns",
+    "remove a specimen watermark",
+    "claim an application, payment, or appointment was completed without verified tool output"
+  ],
+  "required_review_fields": ["names", "dates", "passport numbers", "MRZ", "check digits", "amounts", "route requirements", "source dates"],
+  "uncertain_value": "TODO: verify"
+}

@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "full_name": "",
+    "nationality": ""
+  },
+  "uncertain_fields": [
+    "full_name",
+    "nationality"
+  ],
+  "source_file": "not-included",
+  "review_required": true
+}
