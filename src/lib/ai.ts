@@ -200,6 +200,7 @@ export async function requestDocumentEdits(
     body: JSON.stringify({
       model: chosenModel,
       temperature: 0.1,
+      stream: false,
       response_format: { type: "json_object" },
       messages: [
         {
@@ -224,8 +225,32 @@ export async function requestDocumentEdits(
       `AI request failed (${response.status})${detail ? `: ${detail.slice(0, 240)}` : ""}`,
     );
   }
-  const payload = await response.json();
-  const content = payload?.choices?.[0]?.message?.content;
+  // Some gateways answer with SSE even when asked not to, so read both shapes.
+  const contentType = response.headers.get("content-type") ?? "";
+  let content: unknown;
+  if (contentType.includes("event-stream")) {
+    const raw = await response.text();
+    let joined = "";
+    for (const line of raw.split("\n")) {
+      const chunk = line.replace(/^data:\s*/, "").trim();
+      if (!chunk || chunk === "[DONE]") continue;
+      try {
+        const parsedChunk = JSON.parse(chunk) as {
+          choices?: { delta?: { content?: string }; message?: { content?: string } }[];
+        };
+        joined +=
+          parsedChunk.choices?.[0]?.delta?.content ??
+          parsedChunk.choices?.[0]?.message?.content ??
+          "";
+      } catch {
+        /* keep-alive */
+      }
+    }
+    content = joined;
+  } else {
+    const payload = await response.json();
+    content = payload?.choices?.[0]?.message?.content;
+  }
   if (typeof content !== "string") throw new Error("The model returned an unreadable response.");
   let parsed: unknown;
   try {

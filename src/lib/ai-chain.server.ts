@@ -56,6 +56,12 @@ export async function chatChain(request: Request): Promise<Response> {
   if (!list.length) return json({ error: "No server AI key is configured." }, 500);
 
   const stream = body['stream'] !== false;
+  // Editor tools ask for JSON: forward their tuning instead of dropping it.
+  const tuning: Record<string, unknown> = {};
+  for (const key of ["temperature", "response_format", "top_p", "stop"] as const) {
+    if (body[key] !== undefined) tuning[key] = body[key];
+  }
+  const maxTokens = typeof body['max_tokens'] === "number" ? (body['max_tokens'] as number) : 4096;
   let lastError = "";
 
   for (const p of list) {
@@ -65,7 +71,14 @@ export async function chatChain(request: Request): Promise<Response> {
       const res = await fetch(`${p.upstream}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(p.tune ?? {}), model: p.model, messages, stream, max_tokens: 4096 }),
+        body: JSON.stringify({
+          ...(p.tune ?? {}),
+          ...tuning,
+          model: p.model,
+          messages,
+          stream,
+          max_tokens: maxTokens,
+        }),
         signal: controller.signal,
       });
       if (!res.ok) {
