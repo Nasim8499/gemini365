@@ -80,6 +80,7 @@ async function resolveModel(options: AiConnectionOptions) {
   if (options.provider === "gateway") return "openai/gpt-4o-mini";
   if (options.provider === "nearai") return "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated";
   if (options.provider === "abliteration") return "abliterated-model-large-flash";
+  if (options.provider === "server") return "auto";
   if ((options.provider ?? "arena") === "arena" && !options.baseUrl?.includes("coarena")) {
     return "arena-auto";
   }
@@ -103,7 +104,8 @@ export async function streamChatReply(
   const base = normalizeBase(options.baseUrl, options.provider);
   const model = await resolveModel(options);
 
-  const response = await fetch(`${base}/chat/completions`, {
+  const endpoint = options.provider === "server" && !options.baseUrl?.trim() ? base : `${base}/chat/completions`;
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: usesServerProxy(options.provider, options.baseUrl)
       ? { "Content-Type": "application/json" }
