@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { composePage } from "../lib/compose";
 import type { Box, PageData } from "../lib/types";
+import { useEditPulse } from "../lib/edit-fx";
 import { cn } from "../utils/cn";
 
 interface Props {
@@ -30,6 +31,7 @@ export default function Stage({
   onErase,
   onResize,
 }: Props) {
+  const pulsing = useEditPulse();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(1);
@@ -349,6 +351,7 @@ export default function Stage({
                       animationDelay: `${Math.min(i * 18, 600)}ms`,
                     }}
                   >
+                    {pulsing.includes(r.id) && <span className="edit-bloom" aria-hidden="true" />}
                     {selectedId === r.id && tool === "resize" && (
                       <span
                         role="button"

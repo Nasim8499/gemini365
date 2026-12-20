@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, RefreshCw, RotateCcw, ScanText, Search, Trash2, X } from "lucide-react";
 import type { Align, FontKey, PageData, Region } from "../lib/types";
+import { useEditPulse } from "../lib/edit-fx";
 import { cn } from "../utils/cn";
 import Sparkle from "./Sparkle";
 
@@ -23,6 +24,7 @@ const FONTS: { k: FontKey; label: string; css: string }[] = [
 ];
 
 export default function EditPanel({ page, selectedId, onSelect, onChange, onRegenerate, onReset, onDelete, onRedetect }: Props) {
+  const pulsing = useEditPulse();
   const [query, setQuery] = useState("");
   const sel = page.regions.find((r) => r.id === selectedId) ?? null;
   const editedCount = page.regions.filter((r) => r.edited).length;
@@ -197,7 +199,14 @@ export default function EditPanel({ page, selectedId, onSelect, onChange, onRege
             >
               <span className={cn("h-2 w-2 shrink-0 rounded-full transition", r.edited ? "bg-[#34a853] shadow-[0_0_0_3px_rgba(52,168,83,.2)]" : "bg-g-blue/40")} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-g-ink">{r.edited ? r.newText || "(erased)" : r.text}</span>
+                <span
+                  className={cn(
+                    "block truncate text-sm text-g-ink",
+                    pulsing.includes(r.id) && "morph-text",
+                  )}
+                >
+                  {r.edited ? r.newText || "(erased)" : r.text}
+                </span>
                 {r.edited && <span className="block truncate text-xs text-g-sub line-through">{r.text}</span>}
               </span>
             </button>

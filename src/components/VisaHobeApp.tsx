@@ -27,6 +27,7 @@ import EditPanel from "./EditPanel";
 import Sidebar from "./Sidebar";
 import AgentHub from "./AgentHub";
 import WorkspaceDrawers, { type DrawerKind } from "./WorkspaceDrawers";
+import { phaseLabel, pulseEdit, type EditPhase } from "../lib/edit-fx";
 import Sparkle from "./Sparkle";
 import Stage from "./Stage";
 import LaunchDashboard from "./LaunchDashboard";
@@ -122,6 +123,7 @@ export default function App() {
   const [agentOpen, setAgentOpen] = useState(false);
   const [launchOpen, setLaunchOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const [editPhase, setEditPhase] = useState<EditPhase>(null);
   const [chatTurns, setChatTurns] = useState<
     { id: string; role: "user" | "assistant"; content: string }[]
   >([]);
@@ -216,9 +218,26 @@ export default function App() {
       updatePage(docId, pi, (p) => {
         const now = Date.now();
         const coalesce = !!key && key === p.lastKey && now - p.lastTime < 1500;
+        const before = new Map(p.regions.map((r) => [r.id, r]));
+        const next = fn(p.regions);
+        // every edit path animates: anything whose text or box moved blooms once
+        const touched = next
+          .filter((r) => {
+            const prev = before.get(r.id);
+            return (
+              !prev ||
+              prev.newText !== r.newText ||
+              prev.x !== r.x ||
+              prev.y !== r.y ||
+              prev.w !== r.w ||
+              prev.h !== r.h
+            );
+          })
+          .map((r) => r.id);
+        if (touched.length) queueMicrotask(() => pulseEdit(touched));
         return {
           ...p,
-          regions: fn(p.regions),
+          regions: next,
           past: coalesce ? p.past : [...p.past.slice(-49), p.regions],
           future: [],
           lastKey: key,
@@ -425,6 +444,7 @@ export default function App() {
       );
     } finally {
       setBusy(null);
+      setTimeout(() => setEditPhase(null), 1200);
     }
   };
 
@@ -526,6 +546,41 @@ export default function App() {
       exportDoc(doc, doc.kind === "pdf" ? "pdf" : "png");
       return say("Exporting your edited file…");
     }
+    // local, instant prompt edits: case changes and removals, every page
+    if (/\b(uppercase|upper case|capitali[sz]e all|all caps)\b/i.test(t)) {
+      commit(doc.id, doc.pageIdx, (rs) =>
+        rs.map((r) => ({ ...r, newText: (r.edited ? r.newText : r.text).toUpperCase(), edited: true })),
+      );
+      return say("Set this page to uppercase. Say the page number to change another.");
+    }
+    if (/\b(lowercase|lower case|small letters)\b/i.test(t)) {
+      commit(doc.id, doc.pageIdx, (rs) =>
+        rs.map((r) => ({ ...r, newText: (r.edited ? r.newText : r.text).toLowerCase(), edited: true })),
+      );
+      return say("Set this page to lowercase.");
+    }
+    const del = t.match(
+      /^(?:please\s+)?(?:erase|remove|delete|clear)\s+(?:the\s+)?(?:text\s+)?["“'‘]?(.+?)["”'’]?$/i,
+    );
+    if (del && !/^(this|that|page|selection|region)$/i.test(del[1] ?? "")) {
+      const needle = (del[1] ?? "").toLowerCase();
+      let n = 0;
+      doc.pages.forEach((p, pi) => {
+        const hits = p.regions.filter((r) =>
+          (!selectedId || r.id === selectedId) &&
+          (r.edited ? r.newText : r.text).toLowerCase().includes(needle),
+        );
+        if (!hits.length) return;
+        n += hits.length;
+        commit(doc.id, pi, (rs) =>
+          rs.map((r) =>
+            hits.some((h) => h.id === r.id) ? { ...r, newText: "", edited: true } : r,
+          ),
+        );
+      });
+      if (n) return say(`Cleared ${n} matching region${n === 1 ? "" : "s"}.`);
+      return say(`Nothing on the document matches "${del[1]}".`);
+    }
     const m = t.match(
       /^(?:please\s+)?(?:replace|change|swap|edit)\s+["“'‘]?(.+?)["”'’]?\s+(?:with|to|by|into)\s+["“'‘]?(.+?)["”'’]?$/i,
     );
@@ -586,10 +641,12 @@ export default function App() {
       return;
     }
     setBusy("Preparing a constrained document edit…");
+    setEditPhase("read");
     try {
       const allRegions = doc.pages
         .flatMap((p) => p.regions)
         .filter((region) => !selectedId || region.id === selectedId);
+      setEditPhase("plan");
       const changes = await requestDocumentEdits(apiKey, t, allRegions, {
         baseUrl: apiBaseUrl,
         modelId,
@@ -601,6 +658,7 @@ export default function App() {
         );
         return;
       }
+      setEditPhase("apply");
       let first: { page: number; id: string } | null = null;
       for (const p of doc.pages) {
         const pageChanges = changes.filter((change) =>
@@ -620,6 +678,8 @@ export default function App() {
           setDocs((ds) => ds.map((d) => (d.id === doc.id ? { ...d, pageIdx: first!.page } : d)));
         setSelectedId(first.id);
       }
+      setEditPhase("done");
+      setTimeout(() => setEditPhase(null), 900);
       say(
         `Applied ${changes.length} suggested edit${changes.length === 1 ? "" : "s"}. Review each change before exporting.`,
       );
@@ -1362,8 +1422,20 @@ export default function App() {
       )}
       {busy && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-white/50 backdrop-blur-sm">
-          <div className="pop-in flex items-center gap-3 rounded-full bg-white px-6 py-3 text-sm shadow-xl ring-1 ring-black/5">
-            <Sparkle size={20} spin /> {busy}
+          <div className="pop-in flex flex-col items-center gap-2.5">
+            <div className="flex items-center gap-3 rounded-full bg-white px-6 py-3 text-sm shadow-xl ring-1 ring-black/5">
+              <Sparkle size={20} spin /> {busy}
+            </div>
+            {editPhase && (
+              <div className="edit-rail" role="status" aria-live="polite">
+                <span className="edit-rail-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                {phaseLabel(editPhase)}
+              </div>
+            )}
           </div>
         </div>
       )}
