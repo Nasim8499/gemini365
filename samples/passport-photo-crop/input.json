@@ -1,0 +1,9 @@
+{
+  "source_image": "not-included",
+  "destination": "Exampleland",
+  "route": "visitor",
+  "photo_spec_source": {
+    "url": "",
+    "checked_date": null
+  }
+}

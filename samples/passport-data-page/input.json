@@ -1,0 +1,9 @@
+{
+  "consent": true,
+  "source_image": "not-included; sanitized fictional demonstration only",
+  "fields_requested": [
+    "full_name",
+    "nationality"
+  ],
+  "applicant_confirmed": false
+}

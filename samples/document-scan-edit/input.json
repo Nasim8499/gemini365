@@ -1,0 +1,8 @@
+{
+  "source_file": "sample-page.png (not included)",
+  "cleanup_operations": [
+    "rotate",
+    "contrast"
+  ],
+  "consent": true
+}

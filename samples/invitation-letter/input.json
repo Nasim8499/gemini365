@@ -1,0 +1,11 @@
+{
+  "host_name_and_status": "Host details not supplied",
+  "guest_name": "TEST APPLICANT",
+  "visit_purpose": "family visit",
+  "visit_dates": {
+    "start": "2030-01-10",
+    "end": "2030-01-15"
+  },
+  "stay_and_costs": "TODO: confirm",
+  "source": ""
+}
