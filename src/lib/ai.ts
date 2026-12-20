@@ -5,7 +5,7 @@ export interface AiChange {
   text: string;
 }
 
-export type AiProvider = "gateway" | "nearai" | "abliteration" | "arena" | "coarena";
+export type AiProvider = "builtin" | "nearai" | "abliteration" | "gateway" | "arena" | "coarena";
 
 export interface AiConnectionOptions {
   apiKey: string;

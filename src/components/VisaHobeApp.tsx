@@ -54,6 +54,7 @@ import type { Box, Doc, PageData, Region } from "../lib/types";
 import { cn } from "../utils/cn";
 import { AGENT_STORAGE_KEY, parseAgentState, type AgentState } from "../lib/agent";
 import { VISA_AGENT_INSTRUCTIONS, visaModeForPrompt } from "../lib/visa-guidance";
+import { localAssistantReply } from "../lib/local-assistant";
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const readSetting = (key: string) => {
@@ -90,9 +91,7 @@ export default function App() {
   const [chatStreaming, setChatStreaming] = useState(false);
   const [provider, setProvider] = useState<AiProvider>(() => {
     const saved = readSetting("visahobe.ai-provider");
-    return ["gateway", "nearai", "abliteration", "arena", "coarena"].includes(saved ?? "")
-      ? (saved as AiProvider)
-      : "gateway";
+    return saved === "nearai" || saved === "abliteration" ? saved : "builtin";
   });
   const [providerDraft, setProviderDraft] = useState<AiProvider>(provider);
   const [agentState, setAgentState] = useState<AgentState>(() =>
@@ -392,17 +391,12 @@ export default function App() {
       apiBaseUrl.trim() ||
       (["gateway", "nearai", "abliteration"].includes(provider) && !apiBaseUrl.trim()),
     );
-    if (!hasAi) {
-      const lower = userText.toLowerCase();
-      const reply = /^(hi|hello|hey|assalamu|salam|হাই|হ্যালো)/i.test(lower)
-        ? "Hi! I'm VisaHOBe. You can ask me anything right here, open Google Drive or Cloud Browser from the sidebar, or upload an image/PDF to edit text in real time. Add your Arena AI key (or /api/arena proxy) in Settings for full long-output AI replies."
-        : `Got it: “${userText}”. To generate full long-output AI responses from Arena AI, add your API key or set Proxy URL to /api/arena in Settings (profile icon). You can also open Google Drive, Business Profile, or Cloud Browser from the sidebar.`;
-      window.setTimeout(() => {
-        setChatTurns((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, content: reply } : m)),
-        );
-        setChatStreaming(false);
-      }, 260);
+    if (provider === "builtin" || !hasAi) {
+      const reply = localAssistantReply(userText);
+      setChatTurns((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, content: reply } : m)),
+      );
+      setChatStreaming(false);
       return;
     }
 
@@ -426,11 +420,11 @@ export default function App() {
         },
       );
     } catch (err) {
-      const fallback = err instanceof Error ? err.message : "Could not reach the AI endpoint.";
+      const detail =
+        err instanceof Error ? err.message : "The selected provider could not be reached.";
+      const fallback = `The selected AI provider is unavailable (${detail}). Here is the built-in offline response instead:\n\n${localAssistantReply(userText)}`;
       setChatTurns((prev) =>
-        prev.map((m) =>
-          m.id === assistantId ? { ...m, content: `AI connection note: ${fallback}` } : m,
-        ),
+        prev.map((m) => (m.id === assistantId ? { ...m, content: fallback } : m)),
       );
     } finally {
       setChatStreaming(false);
@@ -540,7 +534,7 @@ export default function App() {
       );
       return;
     }
-    setBusy("Asking Coarena to prepare a constrained edit…");
+    setBusy("Preparing a constrained document edit…");
     try {
       const allRegions = doc.pages.flatMap((p) => p.regions);
       const changes = await requestDocumentEdits(apiKey, t, allRegions, {
@@ -1176,7 +1170,9 @@ export default function App() {
                 <h2 id="settings-title" className="text-xl font-semibold">
                   Profile & settings
                 </h2>
-                <p className="mt-1 text-sm text-g-sub">Configure local OCR and Coarena AI.</p>
+                <p className="mt-1 text-sm text-g-sub">
+                  Use the built-in offline assistant, or optionally connect NEAR AI/Abliteration.
+                </p>
               </div>
               <button
                 onClick={() => setSettingsOpen(false)}
@@ -1186,98 +1182,40 @@ export default function App() {
                 <X size={18} />
               </button>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-white/70 p-1 ring-1 ring-black/5 sm:grid-cols-5">
-              <button
-                type="button"
-                onClick={() => {
-                  setProviderDraft("gateway");
-                  setBaseUrlDraft("");
-                  setModelDraft("");
-                  setModels([]);
-                  setKeyCheck(null);
-                }}
-                className={cn(
-                  "tactile rounded-full py-2 text-xs font-medium",
-                  providerDraft === "gateway"
-                    ? "bg-g-ink text-white shadow-sm"
-                    : "text-g-sub hover:text-g-ink",
-                )}
-              >
-                Vercel GW
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProviderDraft("nearai");
-                  setBaseUrlDraft("");
-                  setModelDraft("");
-                  setModels([]);
-                  setKeyCheck(null);
-                }}
-                className={cn(
-                  "tactile rounded-full py-2 text-xs font-medium",
-                  providerDraft === "nearai"
-                    ? "bg-g-ink text-white shadow-sm"
-                    : "text-g-sub hover:text-g-ink",
-                )}
-              >
-                NEAR AI
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProviderDraft("abliteration");
-                  setBaseUrlDraft("");
-                  setModelDraft("");
-                  setModels([]);
-                  setKeyCheck(null);
-                }}
-                className={cn(
-                  "tactile rounded-full py-2 text-xs font-medium",
-                  providerDraft === "abliteration"
-                    ? "bg-g-ink text-white shadow-sm"
-                    : "text-g-sub hover:text-g-ink",
-                )}
-              >
-                Abliteration
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProviderDraft("arena");
-                  setBaseUrlDraft("");
-                  setModelDraft("");
-                  setModels([]);
-                  setKeyCheck(null);
-                }}
-                className={cn(
-                  "tactile rounded-full py-2 text-xs font-medium",
-                  providerDraft === "arena"
-                    ? "bg-g-ink text-white shadow-sm"
-                    : "text-g-sub hover:text-g-ink",
-                )}
-              >
-                Arena AI
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProviderDraft("coarena");
-                  setBaseUrlDraft("");
-                  setModelDraft("");
-                  setModels([]);
-                  setKeyCheck(null);
-                }}
-                className={cn(
-                  "tactile rounded-full py-2 text-xs font-medium",
-                  providerDraft === "coarena"
-                    ? "bg-g-ink text-white shadow-sm"
-                    : "text-g-sub hover:text-g-ink",
-                )}
-              >
-                Coarena
-              </button>
+            <div className="mt-5 grid grid-cols-3 gap-1 rounded-2xl bg-white/70 p-1 ring-1 ring-black/5">
+              {(["builtin", "nearai", "abliteration"] as AiProvider[]).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  onClick={() => {
+                    setProviderDraft(choice);
+                    setBaseUrlDraft("");
+                    setModelDraft("");
+                    setModels([]);
+                    setKeyCheck(null);
+                  }}
+                  className={cn(
+                    "tactile rounded-full py-2 text-xs font-medium",
+                    providerDraft === choice
+                      ? "bg-g-ink text-white shadow-sm"
+                      : "text-g-sub hover:text-g-ink",
+                  )}
+                >
+                  {choice === "builtin"
+                    ? "Built-in (offline)"
+                    : choice === "nearai"
+                      ? "NEAR AI"
+                      : "Abliteration"}
+                </button>
+              ))}
             </div>
+            {providerDraft === "builtin" ? (
+              <div className="mt-4 rounded-xl bg-g-surface px-3 py-3 text-sm leading-5">
+                Built-in offline assistant: no API key, provider connection, or usage fee. It can
+                organize information you provide and run local OCR/text edits, but it does not
+                generate open-ended model responses or verify live immigration rules.
+              </div>
+            ) : null}
             {providerDraft === "nearai" || providerDraft === "abliteration" ? (
               <div className="mt-4 rounded-xl bg-g-surface px-3 py-3 text-sm leading-5">
                 <div className="font-medium">Server-side API key</div>
@@ -1287,13 +1225,9 @@ export default function App() {
                   browser.
                 </p>
               </div>
-            ) : (
+            ) : providerDraft !== "builtin" ? (
               <label className="mt-4 block text-sm font-medium">
-                {providerDraft === "gateway"
-                  ? "Optional Gateway key override"
-                  : providerDraft === "arena"
-                    ? "Arena AI API key"
-                    : "Coarena API key"}
+                Provider API key
                 <input
                   type="password"
                   autoComplete="off"
@@ -1306,7 +1240,7 @@ export default function App() {
                   className="mt-2 w-full rounded-xl border border-black/15 px-3 py-2.5 font-mono text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
                 />
               </label>
-            )}
+            ) : null}
             <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
               {providerDraft === "gateway"
                 ? "Gateway requests use the server proxy and deployment AI_GATEWAY_API_KEY when no override is entered. Model availability and pricing depend on the Gateway account; load its catalog with Test connection."
@@ -1331,81 +1265,85 @@ export default function App() {
               </button>
               {keyCheck && <span className="text-xs text-g-sub">{keyCheck}</span>}
             </div>
-            <label className="mt-4 block text-sm font-medium">
-              Proxy URL{" "}
-              <span className="font-normal text-g-sub">(optional, e.g. /api/coarena)</span>
-              <input
-                type="text"
-                autoComplete="off"
-                value={baseUrlDraft}
-                onChange={(e) => setBaseUrlDraft(e.target.value)}
-                placeholder={
-                  providerDraft === "gateway"
-                    ? "/api/gateway or " + GATEWAY_BASE_URL
-                    : providerDraft === "nearai"
-                      ? "/api/nearai or " + NEAR_AI_BASE_URL
-                      : providerDraft === "abliteration"
-                        ? "/api/abliteration or " + ABLITERATION_BASE_URL
-                        : providerDraft === "arena"
-                          ? ARENA_BASE_URL
-                          : COARENA_BASE_URL
-                }
-                className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
-              />
-            </label>
-            <label className="mt-4 block text-sm font-medium">
-              AI Model{" "}
-              <span className="font-normal text-g-sub">(provider access and pricing vary)</span>
-              {models.length > 0 ? (
-                <select
-                  value={modelDraft}
-                  onChange={(e) => setModelDraft(e.target.value)}
-                  className="mt-1.5 block w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm"
-                >
-                  <option value="">
-                    {providerDraft === "gateway"
-                      ? "openai/gpt-4o-mini"
-                      : providerDraft === "nearai"
-                        ? "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated"
-                        : providerDraft === "abliteration"
-                          ? "abliterated-model-large-flash"
-                          : providerDraft === "arena"
-                            ? "arena-auto"
-                            : "Auto (first free model)"}
-                  </option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id}
-                      {m.free ? " (free)" : ""}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  autoComplete="off"
-                  value={modelDraft}
-                  onChange={(e) => setModelDraft(e.target.value)}
-                  placeholder={
-                    providerDraft === "gateway"
-                      ? "openai/gpt-4o-mini"
-                      : providerDraft === "nearai"
-                        ? "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated"
-                        : providerDraft === "abliteration"
-                          ? "abliterated-model-large-flash"
-                          : providerDraft === "arena"
-                            ? "arena-auto"
-                            : "Auto (first free model)"
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
-                />
-              )}
-            </label>
-            <p className="mt-2 text-xs leading-5 text-g-sub">
-              Load the provider’s model catalog with Test connection. GPT-4 is proprietary, not open
-              source; open-weight access and free tiers depend on your provider. No specific 120B
-              model or “unrestricted” behavior is guaranteed.
-            </p>
+            {providerDraft !== "builtin" && (
+              <>
+                <label className="mt-4 block text-sm font-medium">
+                  Proxy URL{" "}
+                  <span className="font-normal text-g-sub">(optional, e.g. /api/coarena)</span>
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    value={baseUrlDraft}
+                    onChange={(e) => setBaseUrlDraft(e.target.value)}
+                    placeholder={
+                      providerDraft === "gateway"
+                        ? "/api/gateway or " + GATEWAY_BASE_URL
+                        : providerDraft === "nearai"
+                          ? "/api/nearai or " + NEAR_AI_BASE_URL
+                          : providerDraft === "abliteration"
+                            ? "/api/abliteration or " + ABLITERATION_BASE_URL
+                            : providerDraft === "arena"
+                              ? ARENA_BASE_URL
+                              : COARENA_BASE_URL
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
+                  />
+                </label>
+                <label className="mt-4 block text-sm font-medium">
+                  AI Model{" "}
+                  <span className="font-normal text-g-sub">(provider access and pricing vary)</span>
+                  {models.length > 0 ? (
+                    <select
+                      value={modelDraft}
+                      onChange={(e) => setModelDraft(e.target.value)}
+                      className="mt-1.5 block w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm"
+                    >
+                      <option value="">
+                        {providerDraft === "gateway"
+                          ? "openai/gpt-4o-mini"
+                          : providerDraft === "nearai"
+                            ? "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated"
+                            : providerDraft === "abliteration"
+                              ? "abliterated-model-large-flash"
+                              : providerDraft === "arena"
+                                ? "arena-auto"
+                                : "Auto (first free model)"}
+                      </option>
+                      {models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.id}
+                          {m.free ? " (free)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={modelDraft}
+                      onChange={(e) => setModelDraft(e.target.value)}
+                      placeholder={
+                        providerDraft === "gateway"
+                          ? "openai/gpt-4o-mini"
+                          : providerDraft === "nearai"
+                            ? "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated"
+                            : providerDraft === "abliteration"
+                              ? "abliterated-model-large-flash"
+                              : providerDraft === "arena"
+                                ? "arena-auto"
+                                : "Auto (first free model)"
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-black/15 px-3 py-2 text-sm outline-none focus:border-g-blue focus:ring-2 focus:ring-g-blue/20"
+                    />
+                  )}
+                </label>
+                <p className="mt-2 text-xs leading-5 text-g-sub">
+                  Load the provider’s model catalog with Test connection. GPT-4 is proprietary, not
+                  open source; open-weight access and free tiers depend on your provider. No
+                  specific 120B model or “unrestricted” behavior is guaranteed.
+                </p>
+              </>
+            )}
             <label className="mt-5 block text-sm font-medium">
               OCR languages
               <select
