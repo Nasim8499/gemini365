@@ -49,7 +49,6 @@ import {
   type CoarenaModel,
   type AiProvider,
 } from "../lib/ai";
-import { makeSampleCanvas } from "../lib/sample";
 import type { Box, Doc, PageData, Region } from "../lib/types";
 import { cn } from "../utils/cn";
 import { AGENT_STORAGE_KEY, parseAgentState, type AgentState } from "../lib/agent";
@@ -108,7 +107,7 @@ export default function App() {
   const [tool, setTool] = useState<"select" | "draw" | "restyle" | "resize" | "erase" | "describe">(
     "select",
   );
-  const [selectOpen, setSelectOpen] = useState(true);
+  const [selectOpen, setSelectOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [compare, setCompare] = useState(false);
@@ -312,11 +311,6 @@ export default function App() {
     [openDoc, say],
   );
 
-  const openSample = useCallback(
-    () => openDoc(docFromCanvas(makeSampleCanvas(), "Summer Sound Festival poster.png")),
-    [openDoc],
-  );
-
   useEffect(() => {
     const over = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
@@ -501,10 +495,6 @@ export default function App() {
       return;
     }
     if (!doc) {
-      if (/^(try|open)?\s*(a\s+)?(sample|demo)$/i.test(t)) {
-        openSample();
-        return;
-      }
       await runRealtimeChat(t);
       return;
     }
@@ -938,7 +928,6 @@ export default function App() {
           <Landing
             onSubmit={handlePrompt}
             onFiles={onFiles}
-            onSample={openSample}
             onPickImage={() => landingImg.current?.click()}
             onPickPdf={() => landingPdf.current?.click()}
             disabled={!!busy || chatStreaming}
@@ -946,9 +935,9 @@ export default function App() {
             chatStreaming={chatStreaming}
           />
         ) : (
-          <div className="safe-pb thin-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-5 lg:flex-row lg:overflow-visible">
+          <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-hidden overscroll-contain px-3 pb-0 sm:px-5 lg:flex-row lg:overflow-visible">
             {/* stage column */}
-            <section className="relative flex min-w-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:shrink">
+            <section className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:shrink lg:flex-col">
               <div className="no-scrollbar mb-2 flex max-w-full flex-nowrap items-center gap-0.5 self-center overflow-x-auto rounded-full sm:gap-1.5 bg-white/85 px-2 py-1.5 shadow-[0_2px_12px_rgba(60,64,67,.14)] ring-1 ring-black/5 backdrop-blur-xl">
                 <IconBtn
                   onClick={() => setSideOpen((v) => !v)}
@@ -1060,7 +1049,7 @@ export default function App() {
                 </IconBtn>
               </div>
 
-              <div className="animate-gemini-wave relative h-[50dvh] min-h-[280px] flex-none overflow-hidden rounded-3xl bg-white/45 ring-1 ring-black/5 backdrop-blur-2xl lg:h-auto lg:min-h-0 lg:flex-1">
+              <div className="animate-gemini-wave relative min-h-[220px] min-w-0 flex-1 overflow-hidden rounded-3xl bg-white/45 ring-1 ring-black/5 backdrop-blur-2xl">
                 <Stage
                   key={page.id}
                   page={page}
@@ -1079,7 +1068,7 @@ export default function App() {
                   onResize={resizeRegion}
                 />
                 <div
-                  className="absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-white/50 bg-white/75 p-1.5 shadow-xl backdrop-blur-2xl"
+                  className="absolute left-3 top-1/2 z-30 hidden -translate-y-1/2 md:flex flex-col gap-1 rounded-2xl border border-white/50 bg-white/75 p-1.5 shadow-xl backdrop-blur-2xl"
                   aria-label="Canvas tool dock"
                 >
                   <ToolBtn
@@ -1201,16 +1190,9 @@ export default function App() {
                     </div>
                   </aside>
                 )}
-                {(tool === "draw" || tool === "erase") && (
-                  <div className="pop-in pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-g-ink/90 px-4 py-2 text-sm text-white shadow-lg backdrop-blur-xl">
-                    {tool === "erase"
-                      ? "Drag over a mark or click a region to clean its background"
-                      : "Drag over the section you want to select"}
-                  </div>
-                )}
-                {tool === "resize" && (
-                  <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-full bg-black/70 p-1 text-xs text-white backdrop-blur-xl">
-                    <span className="px-2">{selectedId ? "Ratio" : "Select a region"}</span>
+                {tool === "resize" && selectedId && (
+                  <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-full border border-white/60 bg-white/80 p-1 text-xs text-g-ink shadow-lg backdrop-blur-2xl">
+                    {selectedId && <span className="px-2">Ratio</span>}
                     {(["1:1", "4:3", "16:9"] as const).map((ratio) => (
                       <button
                         key={ratio}
@@ -1225,16 +1207,11 @@ export default function App() {
                             `${r.id}:resize`,
                           );
                         }}
-                        className="rounded-full px-2.5 py-1.5 hover:bg-white/20 disabled:opacity-40"
+                        className="rounded-full px-2.5 py-1.5 hover:bg-black/5 disabled:opacity-40"
                       >
                         {ratio}
                       </button>
                     ))}
-                  </div>
-                )}
-                {tool === "describe" && selectedId && (
-                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
-                    Describe an edit for the selected section in the prompt below
                   </div>
                 )}
                 {doc.pages.length > 1 && (
@@ -1260,7 +1237,7 @@ export default function App() {
                 )}
               </div>
 
-              <div className="mx-auto mt-3 w-full max-w-3xl">
+              <div className="safe-pb sticky bottom-0 z-20 mx-[-0.75rem] mt-2 w-[calc(100%+1.5rem)] shrink-0 bg-white/85 px-3 pt-2 backdrop-blur-2xl sm:mx-[-1.25rem] sm:w-[calc(100%+2.5rem)] sm:px-5 lg:mx-auto lg:mt-3 lg:w-full lg:max-w-3xl lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
                 {msg && (
                   <div className="fade-up mb-2 flex items-start gap-3 rounded-2xl bg-white/90 px-4 py-3 text-sm leading-6 text-g-ink shadow-[0_2px_14px_rgba(60,64,67,.12)] ring-1 ring-black/5 backdrop-blur-xl">
                     <span className="mt-0.5 shrink-0">
@@ -1310,7 +1287,6 @@ export default function App() {
                   placeholder='Ask VisaHOBe… e.g. replace "Austin" with "Denver"'
                   onSubmit={handlePrompt}
                   onFiles={onFiles}
-                  onSample={openSample}
                   disabled={!!busy}
                 />
               </div>
@@ -1397,7 +1373,7 @@ export default function App() {
           void handlePrompt(promptText);
         }}
       />
-      {launchOpen && <LaunchDashboard onClose={() => setLaunchOpen(false)} />}
+      {launchOpen && <LaunchDashboard onClose={() => setLaunchOpen(false)} provider={provider} />}
       {agentOpen && (
         <AgentHub
           state={agentState}
@@ -1653,7 +1629,6 @@ export default function App() {
 function Landing({
   onSubmit,
   onFiles,
-  onSample,
   onPickImage,
   onPickPdf,
   disabled,
@@ -1662,7 +1637,6 @@ function Landing({
 }: {
   onSubmit: (t: string) => void;
   onFiles: (f: FileList | File[]) => void;
-  onSample: () => void;
   onPickImage: () => void;
   onPickPdf: () => void;
   disabled: boolean;
@@ -1688,13 +1662,6 @@ function Landing({
   }, []);
 
   const cards = [
-    {
-      icon: <Wand2 size={20} />,
-      title: "Try a sample poster",
-      sub: "See detect → edit → inpaint in one click",
-      on: onSample,
-      color: "#4285f4",
-    },
     {
       icon: <ImagePlus size={20} />,
       title: "Edit text in an image",
@@ -1804,7 +1771,6 @@ function Landing({
             placeholder="Message VisaHOBe or upload a file…"
             onSubmit={onSubmit}
             onFiles={onFiles}
-            onSample={onSample}
             disabled={disabled}
           />
         </div>
