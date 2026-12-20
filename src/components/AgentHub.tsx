@@ -22,6 +22,7 @@ import {
   type AgentTab,
 } from "../lib/agent";
 import { VISA_AGENT_INSTRUCTIONS } from "../lib/visa-guidance";
+import { localAssistantReply } from "../lib/local-assistant";
 import LinkText from "./LinkText";
 import type { AiProvider } from "../lib/ai";
 
@@ -83,11 +84,13 @@ export default function AgentHub({
   );
   const patch = (change: Partial<AgentState>) => setState({ ...state, ...change });
 
-  const hasConnection = Boolean(
-    apiKey.trim() ||
-    apiBaseUrl?.trim() ||
-    (["gateway", "nearai", "abliteration"].includes(provider) && !apiBaseUrl?.trim()),
-  );
+  const hasConnection =
+    provider === "builtin" ||
+    Boolean(
+      apiKey.trim() ||
+      apiBaseUrl?.trim() ||
+      (["nearai", "abliteration"].includes(provider) && !apiBaseUrl?.trim()),
+    );
 
   const send = async (text = prompt) => {
     const clean = text.trim();
@@ -96,7 +99,7 @@ export default function AgentHub({
       setError("Configure an AI provider in Profile & settings before using AI.");
       return;
     }
-    if (!consent) {
+    if (provider !== "builtin" && !consent) {
       setError("Confirm before sending your prompt to the configured AI provider.");
       return;
     }
@@ -139,11 +142,16 @@ export default function AgentHub({
       `Open tasks:\n${taskContext || "None"}`,
     ].join("\n\n");
     try {
-      const answer = await askAgent(apiKey, nextMessages, system + docContext, {
-        baseUrl: apiBaseUrl,
-        modelId,
-        provider,
-      });
+      const answer =
+        provider === "builtin"
+          ? localAssistantReply(
+              `${clean}${includeDocument && documentText ? `\n\nSummarize this user-selected document text: ${documentText.slice(0, 5000)}` : ""}`,
+            )
+          : await askAgent(apiKey, nextMessages, system + docContext, {
+              baseUrl: apiBaseUrl,
+              modelId,
+              provider,
+            });
       const assistantMessage: AgentMessage = {
         id: id(),
         role: "assistant",
@@ -363,16 +371,17 @@ export default function AgentHub({
                 </div>
               </div>
               <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-g-sub">
-                <input
-                  className="mt-1"
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(event) => setConsent(event.target.checked)}
-                />
-                With this checked, each request sends the prompt, recent chat, preferences, enabled
-                skills, saved knowledge notes, and open tasks to your configured AI provider.
-                Document text is sent only if separately checked. Gateway requests use the server
-                proxy; other providers may receive your browser-stored API key.
+                {provider !== "builtin" && (
+                  <input
+                    className="mt-1"
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(event) => setConsent(event.target.checked)}
+                  />
+                )}
+                {provider === "builtin"
+                  ? "Built-in offline mode keeps your prompt and selected document text in this browser. It does not call an AI model or charge provider fees."
+                  : "With this checked, each request sends the prompt, recent chat, preferences, enabled skills, saved knowledge notes, and open tasks to your configured AI provider. Document text is sent only if separately checked. Provider access and pricing vary."}
               </label>
               {error && (
                 <p role="alert" className="mt-2 text-xs text-red-700">
