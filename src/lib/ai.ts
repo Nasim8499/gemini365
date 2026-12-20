@@ -29,7 +29,7 @@ export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 function normalizeBase(baseUrl?: string, provider?: "gateway" | "arena" | "coarena") {
   const clean = (baseUrl ?? "").trim().replace(/\/+$/, "");
   if (clean) return clean;
-  if (provider === "gateway") return GATEWAY_BASE_URL;
+  if (provider === "gateway") return "/api/gateway";
   return provider === "coarena" ? COARENA_BASE_URL : ARENA_BASE_URL;
 }
 
@@ -39,16 +39,20 @@ function authHeaders(apiKey: string, extra?: Record<string, string>) {
   return headers;
 }
 
-export async function fetchCoarenaModels(apiKey: string, baseUrl?: string, provider?: "gateway" | "arena" | "coarena"): Promise<CoarenaModel[]> {
+export async function fetchCoarenaModels(
+  apiKey: string,
+  baseUrl?: string,
+  provider?: "gateway" | "arena" | "coarena",
+): Promise<CoarenaModel[]> {
   const base = normalizeBase(baseUrl, provider);
   const response = await fetch(`${base}/models`, {
-    headers: authHeaders(apiKey),
+    headers: provider === "gateway" && !baseUrl?.trim() ? {} : authHeaders(apiKey),
   });
   if (!response.ok) throw new Error(`Could not load models (${response.status}).`);
-  const payload = await response.json();
+  const payload = (await response.json()) as { data?: { id?: unknown }[] };
   const data = Array.isArray(payload?.data) ? payload.data : [];
   return data
-    .map((m: any) => String(m?.id ?? "").trim())
+    .map((m) => String(m?.id ?? "").trim())
     .filter(Boolean)
     .map((id: string) => ({ id, free: /free|auto/i.test(id) }));
 }
@@ -75,14 +79,17 @@ async function resolveModel(options: AiConnectionOptions) {
 export async function streamChatReply(
   messages: ChatTurn[],
   options: AiConnectionOptions,
-  onChunk?: (text: string) => void
+  onChunk?: (text: string) => void,
 ): Promise<string> {
   const base = normalizeBase(options.baseUrl, options.provider);
   const model = await resolveModel(options);
 
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
-    headers: authHeaders(options.apiKey, { "Content-Type": "application/json" }),
+    headers:
+      options.provider === "gateway" && !options.baseUrl?.trim()
+        ? { "Content-Type": "application/json" }
+        : authHeaders(options.apiKey, { "Content-Type": "application/json" }),
     body: JSON.stringify({
       model,
       temperature: 0.4,
@@ -94,7 +101,13 @@ export async function streamChatReply(
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(`AI request failed (${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`);
+    if (response.status === 429)
+      throw new Error("VisaHOBe AI is busy right now. Please wait a moment and try again.");
+    if (response.status >= 500)
+      throw new Error("VisaHOBe AI is temporarily unavailable. Please try again shortly.");
+    throw new Error(
+      `VisaHOBe AI could not complete that request (${response.status}).${detail && response.status === 401 ? " Check the AI connection settings." : " Please review the request and try again."}`,
+    );
   }
 
   const contentType = response.headers.get("content-type") ?? "";
@@ -145,7 +158,7 @@ export async function requestDocumentEdits(
   apiKey: string,
   prompt: string,
   regions: Region[],
-  options?: { baseUrl?: string; modelId?: string; provider?: "gateway" | "arena" | "coarena" }
+  options?: { baseUrl?: string; modelId?: string; provider?: "gateway" | "arena" | "coarena" },
 ) {
   const base = normalizeBase(options?.baseUrl, options?.provider);
   const available = regions.map(({ id, text, newText, edited }) => ({
@@ -161,7 +174,10 @@ export async function requestDocumentEdits(
 
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
-    headers: authHeaders(apiKey, { "Content-Type": "application/json" }),
+    headers:
+      options?.provider === "gateway" && !options.baseUrl?.trim()
+        ? { "Content-Type": "application/json" }
+        : authHeaders(apiKey, { "Content-Type": "application/json" }),
     body: JSON.stringify({
       model: chosenModel,
       temperature: 0.1,
@@ -170,9 +186,9 @@ export async function requestDocumentEdits(
         {
           role: "system",
           content: [
-            "You are a careful document editing assistant. Return only JSON: {\"changes\":[{\"regionId\":string,\"text\":string}]}.",
+            'You are VisaHOBe AI Intelligence, a careful immigration document editing assistant. Return only JSON: {"changes":[{"regionId":string,"text":string}]}.',
             "You may edit or translate text only in the supplied regions. Never create new regions, names, passport data, amounts, dates, bank facts, visa approvals, signatures, stamps, or claims of approval.",
-            "If the request asks to invent/alter a fact or approval, or cannot be safely mapped to supplied text, return {\"changes\":[]}.",
+            'If the request asks to invent/alter a fact or approval, or cannot be safely mapped to supplied text, return {"changes":[]}.',
             "Preserve factual meaning unless the user explicitly requests a translation. Do not explain; do not add keys.",
           ].join(" "),
         },
@@ -185,7 +201,9 @@ export async function requestDocumentEdits(
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(`AI request failed (${response.status})${detail ? `: ${detail.slice(0, 240)}` : ""}`);
+    throw new Error(
+      `AI request failed (${response.status})${detail ? `: ${detail.slice(0, 240)}` : ""}`,
+    );
   }
   const payload = await response.json();
   const content = payload?.choices?.[0]?.message?.content;
@@ -197,15 +215,29 @@ export async function requestDocumentEdits(
     throw new Error("The model response was not valid JSON; no edits were applied.");
   }
   const allowed = new Set(regions.map((r) => r.id));
-  const changes: AiChange[] = Array.isArray((parsed as any)?.changes)
-    ? (parsed as any).changes
-        .filter((x: any) => x && allowed.has(x.regionId) && typeof x.text === "string" && x.text.length <= 2000)
-        .map((x: any) => ({ regionId: x.regionId, text: x.text }))
-    : [];
-  return changes;
+  const rawChanges =
+    parsed && typeof parsed === "object" && "changes" in parsed
+      ? (parsed as { changes?: unknown }).changes
+      : undefined;
+  if (!Array.isArray(rawChanges)) return [];
+  return rawChanges.filter(
+    (change): change is AiChange =>
+      !!change &&
+      typeof change === "object" &&
+      "regionId" in change &&
+      typeof change.regionId === "string" &&
+      allowed.has(change.regionId) &&
+      "text" in change &&
+      typeof change.text === "string" &&
+      change.text.length <= 2000,
+  );
 }
 
-export async function verifyCoarenaKey(apiKey: string, baseUrl?: string, provider?: "gateway" | "arena" | "coarena") {
+export async function verifyCoarenaKey(
+  apiKey: string,
+  baseUrl?: string,
+  provider?: "gateway" | "arena" | "coarena",
+) {
   await fetchCoarenaModels(apiKey, baseUrl, provider);
   return true;
 }
