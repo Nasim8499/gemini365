@@ -783,13 +783,6 @@ function Landing({
     { icon: <FileText size={20} />, title: "Edit text in a PDF", sub: "Vector or scanned, every page supported", on: onPickPdf, color: "#d96570" },
   ];
 
-  const visaChips = [
-    { label: "Passport Checklist", value: "Create a complete visa applicant document checklist (passport, bank statement, photo, cover letter, NOC) in Bangla & English." },
-    { label: "SOP / Cover Letter", value: "Draft a professional embassy-ready visa cover letter template for an Applicant with placeholders clearly marked." },
-    { label: "NOC Draft", value: "Prepare a formal No Objection Certificate (NOC) draft for a working Applicant applying for a tourist/business visa." },
-    { label: "Embassy Plan", value: "Give me a step-by-step visa submission workflow from Applicant intake to biometric appointment and decision tracking." },
-  ];
-
   const hasChat = chatTurns.length > 0;
 
   return (
@@ -861,7 +854,7 @@ function Landing({
       </div>
 
       {/* Fixed footer prompt dock */}
-      <footer className="safe-pb shrink-0 border-t border-black/5 bg-white/40 px-3 pt-2.5 pb-3 backdrop-blur-xl sm:px-6">
+      <footer className="safe-pb sticky bottom-0 z-20 shrink-0 bg-g-surface px-3 pt-2.5 pb-3 sm:px-6">
         <div className="mx-auto w-full max-w-[820px]">
           <Composer
             placeholder="Message VisaHOBe or upload a file…"
@@ -869,7 +862,6 @@ function Landing({
             onFiles={onFiles}
             onSample={onSample}
             disabled={disabled}
-            chips={!hasChat ? visaChips : undefined}
           />
         </div>
       </footer>

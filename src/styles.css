@@ -177,7 +177,7 @@ html, body, #root {
 
 body {
   margin: 0;
-  background: #ffffff;
+  background: var(--color-g-surface);
   color: #1f1f1f;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -219,7 +219,7 @@ body {
 }
 
 /* ---------- ultra-smooth ambient liquid background ---------- */
-.bg-stage { position: fixed; inset: 0; overflow: hidden; contain: strict; background: #fbfcff; z-index: 0; pointer-events: none; }
+.bg-stage { position: fixed; inset: 0; overflow: hidden; contain: strict; background: var(--color-g-surface); z-index: 0; pointer-events: none; }
 .blob {
   position: absolute; border-radius: 9999px; filter: blur(88px); opacity: .52;
   will-change: transform; mix-blend-mode: multiply;

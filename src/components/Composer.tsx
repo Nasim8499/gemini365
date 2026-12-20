@@ -46,7 +46,7 @@ export default function Composer({ placeholder, onSubmit, onFiles, onSample, dis
   return (
     <div ref={wrap} className={cn("w-full", className)}>
       <div className="g-ring rounded-[28px]">
-        <div className="relative rounded-[28px] bg-white/90 shadow-[0_2px_14px_rgba(60,64,67,.12)] backdrop-blur-xl ring-1 ring-black/5 transition-shadow focus-within:shadow-[0_6px_28px_rgba(66,133,244,.22)]">
+        <div className="relative rounded-[28px] bg-g-surface shadow-[0_2px_14px_rgba(60,64,67,.12)] ring-1 ring-black/5 transition-shadow focus-within:shadow-[0_6px_28px_rgba(66,133,244,.22)]">
           <textarea
             ref={ta}
             rows={1}
