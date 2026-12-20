@@ -128,7 +128,8 @@ export default function App() {
   const [chatStreaming, setChatStreaming] = useState(false);
   const [provider, setProvider] = useState<AiProvider>(() => {
     const saved = readSetting("visahobe.ai-provider");
-    return saved === "nearai" || saved === "abliteration" ? saved : "builtin";
+    if (saved === "nearai" || saved === "abliteration") return saved;
+    return saved === "builtin" ? "builtin" : "server";
   });
   const [providerDraft, setProviderDraft] = useState<AiProvider>(provider);
   const [agentState, setAgentState] = useState<AgentState>(() =>
@@ -437,7 +438,7 @@ export default function App() {
     const hasAi = Boolean(
       apiKey.trim() ||
       apiBaseUrl.trim() ||
-      (["gateway", "nearai", "abliteration"].includes(provider) && !apiBaseUrl.trim()),
+      (["gateway", "nearai", "abliteration", "server"].includes(provider) && !apiBaseUrl.trim()),
     );
     if (provider === "builtin" || !hasAi) {
       const reply = localAssistantReply(userText);

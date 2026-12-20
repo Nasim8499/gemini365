@@ -5,7 +5,7 @@ export interface AiChange {
   text: string;
 }
 
-export type AiProvider = "builtin" | "nearai" | "abliteration" | "gateway" | "arena" | "coarena";
+export type AiProvider = "builtin" | "server" | "nearai" | "abliteration" | "gateway" | "arena" | "coarena";
 
 export interface AiConnectionOptions {
   apiKey: string;
@@ -31,7 +31,7 @@ export const NEAR_AI_BASE_URL = "https://cloud-api.near.ai/v1";
 export const ABLITERATION_BASE_URL = "https://api.abliteration.ai/v1";
 
 function usesServerProxy(provider?: AiProvider, baseUrl?: string) {
-  return ["gateway", "nearai", "abliteration"].includes(provider ?? "") && !baseUrl?.trim();
+  return ["gateway", "nearai", "abliteration", "server"].includes(provider ?? "") && !baseUrl?.trim();
 }
 
 function normalizeBase(baseUrl?: string, provider?: AiProvider) {
@@ -40,6 +40,7 @@ function normalizeBase(baseUrl?: string, provider?: AiProvider) {
   if (provider === "gateway") return "/api/gateway";
   if (provider === "nearai") return "/api/nearai";
   if (provider === "abliteration") return "/api/abliteration";
+  if (provider === "server") return "/api/chat";
   return provider === "coarena" ? COARENA_BASE_URL : ARENA_BASE_URL;
 }
 
