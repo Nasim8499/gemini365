@@ -17,6 +17,10 @@ function providers(): Provider[] {
     { name: "arena-luna-2", upstream: "https://api.arena.ai/v1", key: env['LMARINA_API_KEY_2'], model: "gpt-6-luna" },
     { name: "coarena", upstream: "https://coarena.ai/api/v1", key: env['COARENA_API_KEY'], model: "chatgpt luna" },
     { name: "coarena-2", upstream: "https://coarena.ai/api/v1", key: env['COARENA_API_KEY_2'], model: "chatgpt luna" },
+    // Lovable's own gateway: present automatically in Lovable-hosted builds, so the
+    // published Lovable site answers even before any key is added there.
+    { name: "lovable", upstream: "https://ai.gateway.lovable.dev/v1", key: env['LOVABLE_API_KEY'], model: "google/gemini-3-flash" },
+    { name: "vercel-gateway", upstream: "https://ai-gateway.vercel.sh/v1", key: env['AI_GATEWAY_API_KEY'], model: "openai/gpt-4o-mini" },
   ].filter((p) => Boolean(p.key));
 }
 
