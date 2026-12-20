@@ -287,6 +287,23 @@ export default function App() {
     [updatePage, say],
   );
 
+  // Install shortcuts and store links land here: /?panel=skills|launch|editor|drive|gbp|browser
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const panel = (url.searchParams.get("panel") ?? "").toLowerCase();
+    if (!panel) return;
+    if (panel === "skills") setDrawer("skills");
+    else if (panel === "drive" || panel === "gbp" || panel === "browser") setDrawer(panel);
+    else if (panel === "launch") setLaunchOpen(true);
+    else if (panel === "editor") {
+      setTool("draw");
+      setTimeout(() => panelRef.current?.scrollIntoView({ block: "center" }), 120);
+    }
+    url.searchParams.delete("panel");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
   useEffect(() => {
     if (doc && page && page.status === "idle") detect(doc.id, doc.pageIdx);
   }, [doc?.id, doc?.pageIdx, page?.status]); // eslint-disable-line react-hooks/exhaustive-deps

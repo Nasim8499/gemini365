@@ -1,16 +1,94 @@
 {
-  "name": "VisaHOBe · NSpace",
+  "id": "/?source=pwa",
+  "name": "VisaHOBe · Document Studio",
   "short_name": "VisaHOBe",
-  "description": "Private, on-device document editor and visa planning workspace.",
-  "start_url": "/",
+  "description": "Edit text inside images and PDFs, plan visa cases and run document skills from one private workbench.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "orientation": "any",
   "background_color": "#FAFAFA",
   "theme_color": "#075E54",
+  "categories": [
+    "productivity",
+    "business",
+    "utilities"
+  ],
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/store/screenshot-1.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Ask anything or drop a file to begin"
+    },
+    {
+      "src": "/store/screenshot-2.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "48 visa document skills"
+    },
+    {
+      "src": "/store/screenshot-3.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Edit text inside an image or PDF"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Skills",
+      "short_name": "Skills",
+      "url": "/?panel=skills",
+      "description": "Open the 48 visa document skills"
+    },
+    {
+      "name": "Launch dashboard",
+      "short_name": "Launch",
+      "url": "/?panel=launch",
+      "description": "Open the launch dashboard"
+    },
+    {
+      "name": "Edit a document",
+      "short_name": "Editor",
+      "url": "/?panel=editor",
+      "description": "Start editing an image or PDF"
+    }
   ]
 }

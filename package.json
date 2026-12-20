@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "postbuild": "node scripts/sync-sw.mjs",
+    "icons": "python3 scripts/make-icons.py"
   },
   "overrides": {
     "rolldown": "1.2.1",

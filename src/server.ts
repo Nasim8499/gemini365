@@ -47,8 +47,48 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
+/**
+ * Play Store / TWA app links. Android verifies the site owns the app by reading this
+ * file, so it must be served from the exact path and be valid JSON.
+ * Set ANDROID_PACKAGE_NAME and ANDROID_SHA256_FINGERPRINT (comma separated, one per
+ * signing key: Play App Signing key + local upload key) in the hosting environment.
+ * With no fingerprint configured it answers an empty list, which is valid but grants
+ * nothing — no invented fingerprints are ever served.
+ */
+function assetLinks(): Response {
+  const env = process.env as Record<string, string | undefined>;
+  const packageName = (env['ANDROID_PACKAGE_NAME'] ?? "com.visahobe.gemini365").trim();
+  const fingerprints = (env['ANDROID_SHA256_FINGERPRINT'] ?? "")
+    .split(",")
+    .map((value) => value.trim().toUpperCase())
+    .filter((value) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(value));
+
+  const statements = fingerprints.length
+    ? [
+        {
+          relation: ["delegate_permission/common.handle_all_urls"],
+          target: {
+            namespace: "android_app",
+            package_name: packageName,
+            sha256_cert_fingerprints: fingerprints,
+          },
+        },
+      ]
+    : [];
+
+  return new Response(JSON.stringify(statements, null, 2), {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "public, max-age=300",
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const path = new URL(request.url).pathname;
+    if (path === "/.well-known/assetlinks.json") return assetLinks();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

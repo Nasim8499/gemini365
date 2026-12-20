@@ -1,0 +1,50 @@
+{
+  "packageId": "com.visahobe.gemini365",
+  "host": "gemini365.lovable.app",
+  "name": "VisaHOBe · Document Studio",
+  "launcherName": "VisaHOBe",
+  "display": "standalone",
+  "themeColor": "#075E54",
+  "themeColorDark": "#04423B",
+  "navigationColor": "#075E54",
+  "navigationColorDark": "#04423B",
+  "navigationDividerColor": "#075E54",
+  "navigationDividerColorDark": "#04423B",
+  "backgroundColor": "#FAFAFA",
+  "enableNotifications": false,
+  "startUrl": "/?source=twa",
+  "iconUrl": "https://gemini365.lovable.app/icon-512.png",
+  "maskableIconUrl": "https://gemini365.lovable.app/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": { "path": "./android.keystore", "alias": "android" },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Skills",
+      "shortName": "Skills",
+      "url": "/?panel=skills",
+      "chosenIconUrl": "https://gemini365.lovable.app/icon-192.png"
+    },
+    {
+      "name": "Edit a document",
+      "shortName": "Editor",
+      "url": "/?panel=editor",
+      "chosenIconUrl": "https://gemini365.lovable.app/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://gemini365.lovable.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": { "enabled": false },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://gemini365.lovable.app/",
+  "minSdkVersion": 21,
+  "orientation": "any",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
