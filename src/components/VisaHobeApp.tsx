@@ -65,13 +65,51 @@ const readSetting = (key: string) => {
   }
 };
 
+function RegionCardPreview({ page, region }: { page: PageData; region: Region }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    canvas.width = 144;
+    canvas.height = 76;
+    context.fillStyle = "#f6f7f7";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const pad = 2;
+    const sw = Math.max(1, Math.min(page.width - region.x, region.w));
+    const sh = Math.max(1, Math.min(page.height - region.y, region.h));
+    context.drawImage(
+      page.base,
+      region.x,
+      region.y,
+      sw,
+      sh,
+      pad,
+      pad,
+      canvas.width - 2 * pad,
+      canvas.height - 2 * pad,
+    );
+  }, [page.base, page.width, page.height, region.x, region.y, region.w, region.h]);
+  return (
+    <canvas
+      ref={ref}
+      className="h-[76px] w-full rounded-xl bg-neutral-100 [image-rendering:crisp-edges]"
+      aria-hidden="true"
+    />
+  );
+}
+
 export default function App() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sideOpen, setSideOpen] = useState(false);
   const [editPanelOpen, setEditPanelOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tool, setTool] = useState<"select" | "draw">("select");
+  const [tool, setTool] = useState<"select" | "draw" | "restyle" | "resize" | "erase" | "describe">(
+    "select",
+  );
+  const [selectOpen, setSelectOpen] = useState(true);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [compare, setCompare] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -340,6 +378,17 @@ export default function App() {
     setSelectedId(null);
   };
 
+  const eraseRegion = (id: string) => {
+    changeRegion(id, { newText: "" }, `${id}:erase`);
+    setSelectedId(id);
+    setEditPanelOpen(true);
+    say("Cleared the selected text area. Review the inpainted background before exporting.");
+  };
+
+  const resizeRegion = (id: string, box: Box) => {
+    changeRegion(id, box, `${id}:resize`);
+  };
+
   const undo = () => {
     if (!doc || !page || !page.past.length) return;
     updatePage(doc.id, doc.pageIdx, (p) => ({
@@ -366,13 +415,18 @@ export default function App() {
     setBusy("Reading the selected area…");
     try {
       const r = await regionFromBox(page, box);
-      commit(doc.id, doc.pageIdx, (rs) => [...rs, r]);
+      commit(doc.id, doc.pageIdx, (rs) => [
+        ...rs,
+        tool === "erase" ? { ...r, newText: "", edited: true } : r,
+      ]);
       setSelectedId(r.id);
       setTool("select");
       say(
-        r.text
-          ? `Read “${r.text}”. Type the replacement in the panel.`
-          : "Couldn't read any text there – type what you'd like it to say.",
+        tool === "erase"
+          ? "Cleared the selected pixels with a local background reconstruction. Inspect the area before exporting."
+          : r.text
+            ? `Read “${r.text}”. Type the replacement in the panel.`
+            : "Couldn't read any text there – type what you'd like it to say.",
       );
     } finally {
       setBusy(null);
@@ -488,7 +542,9 @@ export default function App() {
       let firstId: string | null = null;
       let firstPage = -1;
       doc.pages.forEach((p, pi) => {
-        const hits = p.regions.filter((r) => findRe.test(r.edited ? r.newText : r.text));
+        const hits = p.regions.filter(
+          (r) => (!selectedId || r.id === selectedId) && findRe.test(r.edited ? r.newText : r.text),
+        );
         if (!hits.length) return;
         count += hits.length;
         if (firstPage < 0) {
@@ -536,7 +592,9 @@ export default function App() {
     }
     setBusy("Preparing a constrained document edit…");
     try {
-      const allRegions = doc.pages.flatMap((p) => p.regions);
+      const allRegions = doc.pages
+        .flatMap((p) => p.regions)
+        .filter((region) => !selectedId || region.id === selectedId);
       const changes = await requestDocumentEdits(apiKey, t, allRegions, {
         baseUrl: apiBaseUrl,
         modelId,
@@ -901,13 +959,57 @@ export default function App() {
                 <ToolBtn
                   active={tool === "select"}
                   onClick={() => setTool("select")}
-                  label="Select"
+                  label="Select / Region"
                 >
                   <MousePointer2 size={17} />
                 </ToolBtn>
-                <ToolBtn active={tool === "draw"} onClick={() => setTool("draw")} label="Draw box">
+                <ToolBtn
+                  active={tool === "restyle"}
+                  onClick={() => {
+                    setTool("restyle");
+                    setEditPanelOpen(true);
+                  }}
+                  label="Restyle"
+                >
+                  <Wand2 size={17} />
+                </ToolBtn>
+                <ToolBtn
+                  active={tool === "resize"}
+                  onClick={() => setTool("resize")}
+                  label="Resize / aspect ratio"
+                >
+                  <Maximize2 size={17} />
+                </ToolBtn>
+                <ToolBtn
+                  active={tool === "erase"}
+                  onClick={() => setTool("erase")}
+                  label="Erase / clean background"
+                >
+                  <X size={17} />
+                </ToolBtn>
+                <ToolBtn
+                  active={tool === "describe"}
+                  onClick={() => {
+                    setTool("describe");
+                    setEditPanelOpen(true);
+                  }}
+                  label="Describe to edit"
+                >
+                  <Sparkle size={17} />
+                </ToolBtn>
+                <ToolBtn
+                  active={tool === "draw"}
+                  onClick={() => setTool("draw")}
+                  label="Draw selection"
+                >
                   <SquareDashed size={17} />
                 </ToolBtn>
+                <IconBtn
+                  onClick={() => setSelectOpen((open) => !open)}
+                  label={selectOpen ? "Hide section cards" : "Show section cards"}
+                >
+                  <PanelLeft size={17} />
+                </IconBtn>
                 <Sep />
                 <IconBtn onClick={undo} disabled={!page.past.length} label="Undo">
                   <Undo2 size={17} />
@@ -958,11 +1060,12 @@ export default function App() {
                 </IconBtn>
               </div>
 
-              <div className="relative h-[50dvh] min-h-[280px] flex-none overflow-hidden rounded-3xl bg-white/45 ring-1 ring-black/5 backdrop-blur-sm lg:h-auto lg:min-h-0 lg:flex-1">
+              <div className="animate-gemini-wave relative h-[50dvh] min-h-[280px] flex-none overflow-hidden rounded-3xl bg-white/45 ring-1 ring-black/5 backdrop-blur-2xl lg:h-auto lg:min-h-0 lg:flex-1">
                 <Stage
                   key={page.id}
                   page={page}
                   selectedId={selectedId}
+                  hoveredId={hoveredId}
                   onSelect={(id) => {
                     setSelectedId(id);
                     if (id) setEditPanelOpen(true);
@@ -972,10 +1075,166 @@ export default function App() {
                   onZoom={setZoom}
                   tool={tool}
                   onDraw={drawRegion}
+                  onErase={eraseRegion}
+                  onResize={resizeRegion}
                 />
-                {tool === "draw" && (
-                  <div className="pop-in pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-g-ink px-4 py-2 text-sm text-white shadow-lg">
-                    Drag over the text you want to change
+                <div
+                  className="absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-white/50 bg-white/75 p-1.5 shadow-xl backdrop-blur-2xl"
+                  aria-label="Canvas tool dock"
+                >
+                  <ToolBtn
+                    active={tool === "select"}
+                    onClick={() => setTool("select")}
+                    label="Select / Region"
+                  >
+                    <MousePointer2 size={17} />
+                  </ToolBtn>
+                  <ToolBtn
+                    active={tool === "restyle"}
+                    onClick={() => {
+                      setTool("restyle");
+                      setEditPanelOpen(true);
+                    }}
+                    label="Restyle"
+                  >
+                    <Wand2 size={17} />
+                  </ToolBtn>
+                  <ToolBtn
+                    active={tool === "resize"}
+                    onClick={() => setTool("resize")}
+                    label="Resize / Aspect ratio"
+                  >
+                    <Maximize2 size={17} />
+                  </ToolBtn>
+                  <ToolBtn
+                    active={tool === "erase"}
+                    onClick={() => setTool("erase")}
+                    label="Erase / Clean background"
+                  >
+                    <X size={17} />
+                  </ToolBtn>
+                  <ToolBtn
+                    active={tool === "describe"}
+                    onClick={() => {
+                      setTool("describe");
+                      setEditPanelOpen(true);
+                    }}
+                    label="Describe to Edit"
+                  >
+                    <Sparkle size={17} />
+                  </ToolBtn>
+                  <ToolBtn
+                    active={tool === "draw"}
+                    onClick={() => setTool("draw")}
+                    label="Draw / Lasso region"
+                  >
+                    <SquareDashed size={17} />
+                  </ToolBtn>
+                </div>
+                {selectOpen && (
+                  <aside
+                    className="gemini-select-drawer absolute bottom-3 left-14 top-3 z-20 flex w-[min(216px,60vw)] flex-col overflow-hidden rounded-2xl border border-white/50 bg-white/80 p-3 shadow-xl backdrop-blur-2xl"
+                    aria-label="Detected sections"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-g-ink">Select</h3>
+                        <p className="text-[11px] text-g-sub">
+                          {page.regions.length} OCR text regions
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setSelectOpen(false)}
+                        aria-label="Collapse section cards"
+                        className="rounded-full p-1.5 hover:bg-black/5"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                    <div className="thin-scroll space-y-2 overflow-y-auto pr-0.5">
+                      {page.regions.map((region, index) => {
+                        const label = /\b(signature|signed)\b/i.test(region.text)
+                          ? "Signature"
+                          : /\b(qr|barcode)\b/i.test(region.text)
+                            ? "QR / Barcode"
+                            : /\b(seal|stamp)\b/i.test(region.text)
+                              ? "Seal / Stamp"
+                              : /\b(applicant|name|passport)\b/i.test(region.text)
+                                ? "Applicant section"
+                                : /\b(table|permit|salary|employer)\b/i.test(region.text)
+                                  ? "Document details"
+                                  : `Text section ${index + 1}`;
+                        return (
+                          <button
+                            key={region.id}
+                            onMouseEnter={() => setHoveredId(region.id)}
+                            onMouseLeave={() => setHoveredId(null)}
+                            onFocus={() => setHoveredId(region.id)}
+                            onBlur={() => setHoveredId(null)}
+                            onClick={() => {
+                              setSelectedId(region.id);
+                              setEditPanelOpen(true);
+                              setTool("select");
+                            }}
+                            className={cn(
+                              "w-full rounded-xl border p-1.5 text-left transition",
+                              selectedId === region.id
+                                ? "border-blue-500 bg-blue-50/80"
+                                : "border-black/5 bg-white/70 hover:border-blue-300 hover:bg-white",
+                            )}
+                          >
+                            <RegionCardPreview page={page} region={region} />
+                            <span className="mt-1 block truncate px-1 text-xs font-medium text-g-ink">
+                              {label}
+                            </span>
+                            <span className="block truncate px-1 pb-0.5 text-[10px] text-g-sub">
+                              {region.text || "Selected area"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {!page.regions.length && (
+                        <p className="rounded-xl bg-white/70 p-3 text-xs leading-5 text-g-sub">
+                          No text regions yet. Run OCR or draw a region to add one.
+                        </p>
+                      )}
+                    </div>
+                  </aside>
+                )}
+                {(tool === "draw" || tool === "erase") && (
+                  <div className="pop-in pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-g-ink/90 px-4 py-2 text-sm text-white shadow-lg backdrop-blur-xl">
+                    {tool === "erase"
+                      ? "Drag over a mark or click a region to clean its background"
+                      : "Drag over the section you want to select"}
+                  </div>
+                )}
+                {tool === "resize" && (
+                  <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-full bg-black/70 p-1 text-xs text-white backdrop-blur-xl">
+                    <span className="px-2">{selectedId ? "Ratio" : "Select a region"}</span>
+                    {(["1:1", "4:3", "16:9"] as const).map((ratio) => (
+                      <button
+                        key={ratio}
+                        disabled={!selectedId}
+                        onClick={() => {
+                          const r = page.regions.find((item) => item.id === selectedId);
+                          if (!r) return;
+                          const rw = ratio === "1:1" ? 1 : ratio === "4:3" ? 4 / 3 : 16 / 9;
+                          changeRegion(
+                            r.id,
+                            { w: Math.max(8, r.h * rw), fit: true },
+                            `${r.id}:resize`,
+                          );
+                        }}
+                        className="rounded-full px-2.5 py-1.5 hover:bg-white/20 disabled:opacity-40"
+                      >
+                        {ratio}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {tool === "describe" && selectedId && (
+                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur">
+                    Describe an edit for the selected section in the prompt below
                   </div>
                 )}
                 {doc.pages.length > 1 && (
@@ -1568,6 +1827,8 @@ function ToolBtn({
   return (
     <button
       onClick={onClick}
+      aria-label={label}
+      title={label}
       className={cn(
         "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm transition sm:h-9 sm:px-3",
         active ? "bg-g-active text-[#041e49]" : "text-g-ink hover:bg-g-hover",
