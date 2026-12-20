@@ -47,7 +47,11 @@ export const PROXIES = {
  * (/api/gateway/chat/completions, which is what the app calls) or from ?path=
  * (the original Vercel form).
  */
-export async function proxyAiRequest(request: Request, config: ProxyConfig, splat: string | undefined) {
+export async function proxyAiRequest(
+  request: Request,
+  config: ProxyConfig,
+  splat: string | undefined,
+) {
   const apiKey = process.env[config.envKey];
   if (!apiKey) return json({ error: config.missingKeyMessage }, 500);
 
@@ -67,18 +71,38 @@ export async function proxyAiRequest(request: Request, config: ProxyConfig, spla
     }
   }
 
-  const upstream = await fetch(`${config.upstream}${path}`, {
-    method: request.method,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      ...(isGet ? {} : { "Content-Type": "application/json" }),
-    },
-    ...(body === undefined ? {} : { body }),
-  });
+  let upstream: Response | undefined;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25_000);
+    try {
+      upstream = await fetch(`${config.upstream}${path}`, {
+        method: request.method,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          ...(isGet ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (attempt === 1)
+        return json({ error: "AI service timed out. Please try again shortly." }, 504);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (upstream && upstream.status !== 429 && upstream.status < 500) break;
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 350));
+  }
+  if (!upstream)
+    return json({ error: "AI service is temporarily unavailable. Please try again." }, 503);
 
   const contentType = upstream.headers.get("Content-Type") ?? "application/json";
   if (!config.stream) {
-    return new Response(await upstream.text(), { status: upstream.status, headers: { "Content-Type": contentType } });
+    return new Response(await upstream.text(), {
+      status: upstream.status,
+      headers: { "Content-Type": contentType },
+    });
   }
   return new Response(upstream.body, {
     status: upstream.status,

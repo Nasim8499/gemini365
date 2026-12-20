@@ -17,6 +17,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    preview: { allowedHosts: true },
     plugins: [
       // Offline app shell (published site only; registered from src/lib/register-sw.ts).
       VitePWA({
@@ -25,7 +26,8 @@ export default defineConfig({
         injectRegister: null,
         manifest: false,
         filename: "sw.js",
-        outDir: "dist/client",
+        // Match the client asset directory emitted by the TanStack Start/Nitro config.
+        outDir: ".output/public",
         devOptions: { enabled: false },
         workbox: {
           navigateFallback: null,
@@ -33,7 +35,8 @@ export default defineConfig({
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           runtimeCaching: [
             {
-              urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
+              urlPattern: ({ request, url }) =>
+                request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
               handler: "NetworkFirst",
             },
           ],
