@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, ImagePlus, Plus, Wand2, X } from "lucide-react";
+import { ArrowUp, FileText, ImagePlus, Plus, X } from "lucide-react";
 import { cn } from "../utils/cn";
 
 interface Props {
   placeholder: string;
   onSubmit: (text: string) => void;
   onFiles: (files: FileList | File[]) => void;
-  onSample?: () => void;
   disabled?: boolean;
   chips?: { label: string; value: string }[] | undefined;
   className?: string;
 }
 
-export default function Composer({ placeholder, onSubmit, onFiles, onSample, disabled, chips, className }: Props) {
+export default function Composer({
+  placeholder,
+  onSubmit,
+  onFiles,
+  disabled,
+  chips,
+  className,
+}: Props) {
   const [value, setValue] = useState("");
   const [menu, setMenu] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -68,7 +74,7 @@ export default function Composer({ placeholder, onSubmit, onFiles, onSample, dis
                 onClick={() => setMenu((m) => !m)}
                 className={cn(
                   "grid h-10 w-10 place-items-center rounded-full text-g-sub transition hover:bg-g-hover",
-                  menu && "rotate-45 bg-g-hover"
+                  menu && "rotate-45 bg-g-hover",
                 )}
                 aria-label="Add files"
               >
@@ -76,9 +82,22 @@ export default function Composer({ placeholder, onSubmit, onFiles, onSample, dis
               </button>
               {menu && (
                 <div className="pop-in absolute bottom-12 left-0 z-30 w-64 origin-bottom-left rounded-2xl bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,.18)] ring-1 ring-black/5">
-                  <MenuItem icon={<ImagePlus size={19} />} label="Upload image" onClick={() => { imgIn.current?.click(); setMenu(false); }} />
-                  <MenuItem icon={<FileText size={19} />} label="Upload PDF" onClick={() => { pdfIn.current?.click(); setMenu(false); }} />
-                  {onSample && <MenuItem icon={<Wand2 size={19} />} label="Try a sample poster" onClick={() => { onSample(); setMenu(false); }} />}
+                  <MenuItem
+                    icon={<ImagePlus size={19} />}
+                    label="Upload image"
+                    onClick={() => {
+                      imgIn.current?.click();
+                      setMenu(false);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<FileText size={19} />}
+                    label="Upload PDF"
+                    onClick={() => {
+                      pdfIn.current?.click();
+                      setMenu(false);
+                    }}
+                  />
                 </div>
               )}
             </div>
@@ -100,7 +119,9 @@ export default function Composer({ placeholder, onSubmit, onFiles, onSample, dis
               disabled={!value.trim() || disabled}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full transition-all",
-                value.trim() ? "bg-g-ink text-white hover:scale-105 hover:shadow-lg" : "bg-g-hover text-g-sub/60"
+                value.trim()
+                  ? "bg-g-ink text-white hover:scale-105 hover:shadow-lg"
+                  : "bg-g-hover text-g-sub/60",
               )}
               aria-label="Send"
             >
@@ -122,22 +143,56 @@ export default function Composer({ placeholder, onSubmit, onFiles, onSample, dis
             </button>
           ))}
           {value && (
-            <button onClick={() => setValue("")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-g-sub hover:bg-white/80 sm:h-8 sm:w-8" aria-label="Clear">
+            <button
+              onClick={() => setValue("")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-g-sub hover:bg-white/80 sm:h-8 sm:w-8"
+              aria-label="Clear"
+            >
               <X size={16} />
             </button>
           )}
         </div>
       )}
 
-      <input ref={imgIn} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ""; }} />
-      <input ref={pdfIn} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ""; }} />
+      <input
+        ref={imgIn}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) onFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={pdfIn}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) onFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
     </div>
   );
 }
 
-function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+function MenuItem({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
   return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-g-ink transition hover:bg-g-hover">
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-g-ink transition hover:bg-g-hover"
+    >
       <span className="text-g-sub">{icon}</span>
       {label}
     </button>
