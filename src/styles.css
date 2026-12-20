@@ -399,3 +399,42 @@ input[type="range"] { accent-color: #4285f4; }
   50% { box-shadow: 0 0 0 5px rgba(66,133,244,.2), 0 0 22px rgba(66,133,244,.2); }
 }
 @media (prefers-reduced-motion: reduce) { .region-box.region-active { animation: none !important; } }
+
+/* chat reply typography and motion: calm reading font, gentle arrival, live caret */
+.reply-text {
+  font-family: "Inter", "Google Sans Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.62;
+  letter-spacing: 0.006em;
+  color: #1f2328;
+  text-wrap: pretty;
+  animation: reply-in 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.reply-text p { margin: 0 0 0.55em; }
+.reply-text strong { font-weight: 650; }
+.reply-text ul, .reply-text ol { margin: 0.2em 0 0.6em 1.15em; }
+.reply-text li { margin: 0.18em 0; }
+.reply-streaming::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.16em;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(66,133,244,.9), rgba(155,114,203,.9));
+  animation: caret-blink 1.05s ease-in-out infinite;
+}
+.reply-card { transition: transform 260ms cubic-bezier(.22,1,.36,1), box-shadow 260ms ease; }
+.reply-card:hover { transform: translateY(-1px); box-shadow: 0 10px 30px rgba(60,64,67,.12); }
+.reply-enter { animation: reply-in 460ms cubic-bezier(.22, 1, .36, 1) both; }
+
+@keyframes reply-in {
+  from { opacity: 0; transform: translateY(6px) scale(.994); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes caret-blink { 0%, 100% { opacity: .18; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .reply-text, .reply-enter, .reply-card { animation: none; transition: none; }
+  .reply-streaming::after { animation: none; opacity: .7; }
+}

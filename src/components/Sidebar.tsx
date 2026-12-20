@@ -1,4 +1,4 @@
-import { Brain, Building2, FolderOpen, HelpCircle, Menu, Monitor, Pencil, Settings, FileText, Image as ImageIcon } from "lucide-react";
+import { Brain, Building2, FolderOpen, HelpCircle, Menu, Monitor, Pencil, Settings, FileText, Image as ImageIcon, Sparkles } from "lucide-react";
 import type { Doc } from "../lib/types";
 import { cn } from "../utils/cn";
 
@@ -15,9 +15,10 @@ interface Props {
   onDrive: () => void;
   onGbp: () => void;
   onBrowser: () => void;
+  onSkills: () => void;
 }
 
-export default function Sidebar({ open, setOpen, docs, activeId, onSelect, onNew, onSettings, onHelp, onAgent, onDrive, onGbp, onBrowser }: Props) {
+export default function Sidebar({ open, setOpen, docs, activeId, onSelect, onNew, onSettings, onHelp, onAgent, onDrive, onGbp, onBrowser, onSkills }: Props) {
   return (
     <>
       {/* mobile scrim */}
@@ -73,6 +74,7 @@ export default function Sidebar({ open, setOpen, docs, activeId, onSelect, onNew
           <SideLink open={open} icon={<FolderOpen size={20} />} label="Google Drive" onClick={onDrive} />
           <SideLink open={open} icon={<Building2 size={20} />} label="Business Profile" onClick={onGbp} />
           <SideLink open={open} icon={<Monitor size={20} />} label="Cloud Browser" onClick={onBrowser} />
+          <SideLink open={open} icon={<Sparkles size={20} />} label="Skills" onClick={onSkills} />
           <SideLink open={open} icon={<Brain size={20} />} label="Agent workspace" onClick={onAgent} />
           <SideLink open={open} icon={<HelpCircle size={20} />} label="Help" onClick={onHelp} />
           <SideLink open={open} icon={<Settings size={20} />} label="Settings" onClick={onSettings} />

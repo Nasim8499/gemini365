@@ -4,7 +4,16 @@
  * Keys never leave the server.
  */
 
-type Provider = { name: string; upstream: string; key: string | undefined; model: string };
+import { withBrain } from "./brain.server";
+
+type Provider = {
+  name: string;
+  upstream: string;
+  key: string | undefined;
+  model: string;
+  /** per-provider tuning: reasoning effort, temperature, token budget */
+  tune?: Record<string, unknown>;
+};
 
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -21,12 +30,27 @@ function providers(): Provider[] {
     // published Lovable site answers even before any key is added there.
     { name: "lovable", upstream: "https://ai.gateway.lovable.dev/v1", key: env['LOVABLE_API_KEY'], model: "google/gemini-3-flash" },
     { name: "vercel-gateway", upstream: "https://ai-gateway.vercel.sh/v1", key: env['AI_GATEWAY_API_KEY'], model: "openai/gpt-4o-mini" },
+    // Abliterated large: fine-tuned for long, unfiltered drafting; low reasoning effort keeps replies quick.
+    {
+      name: "abliterated-large",
+      upstream: "https://api.abliteration.ai/v1",
+      key: env['ABLITERATION_API_KEY'],
+      model: "abliterated-model-large-v2",
+      tune: { reasoning_effort: "low", temperature: 0.4 },
+    },
+    {
+      name: "abliterated",
+      upstream: "https://api.abliteration.ai/v1",
+      key: env['ABLITERATION_API_KEY'],
+      model: "abliterated-model",
+      tune: { reasoning_effort: "low" },
+    },
   ].filter((p) => Boolean(p.key));
 }
 
 export async function chatChain(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-  const messages = body['messages'];
+  const messages = withBrain(body['messages']);
   if (!Array.isArray(messages) || !messages.length) return json({ error: "messages are required" }, 400);
   const list = providers();
   if (!list.length) return json({ error: "No server AI key is configured." }, 500);
@@ -41,7 +65,7 @@ export async function chatChain(request: Request): Promise<Response> {
       const res = await fetch(`${p.upstream}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: p.model, messages, stream, max_tokens: 4096 }),
+        body: JSON.stringify({ ...(p.tune ?? {}), model: p.model, messages, stream, max_tokens: 4096 }),
         signal: controller.signal,
       });
       if (!res.ok) {

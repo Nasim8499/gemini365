@@ -495,6 +495,10 @@ export default function App() {
       setDrawer("browser");
       return;
     }
+    if (/^(skills?|capabilit(y|ies)|knowledge)$/i.test(t)) {
+      setDrawer("skills");
+      return;
+    }
     if (!doc) {
       await runRealtimeChat(t);
       return;
@@ -758,6 +762,10 @@ export default function App() {
         }}
         onBrowser={() => {
           setDrawer("browser");
+          if (window.innerWidth < 768) setSideOpen(false);
+        }}
+        onSkills={() => {
+          setDrawer("skills");
           if (window.innerWidth < 768) setSideOpen(false);
         }}
         onHelp={() =>
@@ -1735,7 +1743,7 @@ function Landing({
                 <article
                   key={turn.id}
                   className={cn(
-                    "fade-up whitespace-pre-wrap rounded-3xl px-5 py-3.5 text-[15px] leading-6",
+                    "reply-enter reply-card whitespace-pre-wrap rounded-3xl px-5 py-3.5 text-[15px] leading-6",
                     turn.role === "user"
                       ? "ml-auto max-w-[85%] bg-g-ink text-white shadow-sm"
                       : "liquid-glass mr-auto max-w-[92%] text-g-ink",
@@ -1748,7 +1756,16 @@ function Landing({
                   )}
                   {turn.content ? (
                     turn.role === "assistant" ? (
-                      <LinkText text={turn.content} />
+                      <div
+                        className={cn(
+                          "reply-text",
+                          chatStreaming &&
+                            turn.id === chatTurns[chatTurns.length - 1]?.id &&
+                            "reply-streaming",
+                        )}
+                      >
+                        <LinkText text={turn.content} />
+                      </div>
                     ) : (
                       turn.content
                     )

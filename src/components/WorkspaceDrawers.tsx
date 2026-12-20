@@ -1,10 +1,11 @@
 import { useState } from "react";
 import {
-  Building2, CheckCircle2, Cloud, ExternalLink, FileText, FolderOpen, Globe, Hand, Monitor, Plus, RefreshCw, Search, ShieldCheck, Star, X,
+  Building2, CheckCircle2, Cloud, ExternalLink, FileText, FolderOpen, Globe, Hand, Monitor, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
 } from "lucide-react";
 import { cn } from "../utils/cn";
+import SkillsPanel from "./SkillsPanel";
 
-export type DrawerKind = "drive" | "gbp" | "browser" | null;
+export type DrawerKind = "drive" | "gbp" | "browser" | "skills" | null;
 
 type DriveEntry = { id: string; name: string; type: "doc" | "pdf" | "sheet"; updated: string };
 type BrowserStep = { id: string; label: string; status: "done" | "active" | "queued" };
@@ -100,18 +101,23 @@ export default function WorkspaceDrawers({
             {kind === "drive" && <FolderOpen size={20} />}
             {kind === "gbp" && <Building2 size={20} />}
             {kind === "browser" && <Monitor size={20} />}
+            {kind === "skills" && <Sparkles size={20} />}
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold text-g-ink">
               {kind === "drive" && "Google Drive & Docs"}
               {kind === "gbp" && "Google Business Profile"}
               {kind === "browser" && "Cloud Browser"}
+              {kind === "skills" && "Skills"}
             </h2>
             <p className="flex items-center gap-1.5 text-xs text-g-sub">
               <span className="live-dot" aria-hidden="true" />
-              {kind === "drive" && (driveSynced ? "Ready · Lovable connector slot" : "Syncing…")}
+              {kind === "skills" && <SkillsPanel onUsePrompt={onUsePrompt} />}
+
+        {kind === "drive" && (driveSynced ? "Ready · Lovable connector slot" : "Syncing…")}
               {kind === "gbp" && gbpStatus}
               {kind === "browser" && (handoff ? "Handoff active — Manual control" : "Live preview ready")}
+              {kind === "skills" && "48 skills · always available"}
             </p>
           </div>
           <button onClick={onClose} aria-label="Close panel" className="tactile grid h-10 w-10 place-items-center rounded-full hover:bg-black/5">

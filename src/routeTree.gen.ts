@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiNeonRouteImport } from './routes/api/neon'
+import { Route as ApiSkillsRouteImport } from './routes/api/skills'
 import { Route as ApiAbliterationSplatRouteImport } from './routes/api/abliteration.$'
 import { Route as ApiArenaSplatRouteImport } from './routes/api/arena.$'
 import { Route as ApiCoarenaSplatRouteImport } from './routes/api/coarena.$'
@@ -31,6 +32,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiNeonRoute = ApiNeonRouteImport.update({
   id: '/api/neon',
   path: '/api/neon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSkillsRoute = ApiSkillsRouteImport.update({
+  id: '/api/skills',
+  path: '/api/skills',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAbliterationSplatRoute = ApiAbliterationSplatRouteImport.update({
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
   '/api/neon': typeof ApiNeonRoute
+  '/api/skills': typeof ApiSkillsRoute
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
   '/api/neon': typeof ApiNeonRoute
+  '/api/skills': typeof ApiSkillsRoute
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
   '/api/neon': typeof ApiNeonRoute
+  '/api/skills': typeof ApiSkillsRoute
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api/chat'
     | '/api/neon'
+    | '/api/skills'
     | '/api/abliteration/$'
     | '/api/arena/$'
     | '/api/coarena/$'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api/chat'
     | '/api/neon'
+    | '/api/skills'
     | '/api/abliteration/$'
     | '/api/arena/$'
     | '/api/coarena/$'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api/chat'
     | '/api/neon'
+    | '/api/skills'
     | '/api/abliteration/$'
     | '/api/arena/$'
     | '/api/coarena/$'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiNeonRoute: typeof ApiNeonRoute
+  ApiSkillsRoute: typeof ApiSkillsRoute
   ApiAbliterationSplatRoute: typeof ApiAbliterationSplatRoute
   ApiArenaSplatRoute: typeof ApiArenaSplatRoute
   ApiCoarenaSplatRoute: typeof ApiCoarenaSplatRoute
@@ -155,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/api/neon'
       fullPath: '/api/neon'
       preLoaderRoute: typeof ApiNeonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/skills': {
+      id: '/api/skills'
+      path: '/api/skills'
+      fullPath: '/api/skills'
+      preLoaderRoute: typeof ApiSkillsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/abliteration/$': {
@@ -199,6 +219,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiChatRoute: ApiChatRoute,
   ApiNeonRoute: ApiNeonRoute,
+  ApiSkillsRoute: ApiSkillsRoute,
   ApiAbliterationSplatRoute: ApiAbliterationSplatRoute,
   ApiArenaSplatRoute: ApiArenaSplatRoute,
   ApiCoarenaSplatRoute: ApiCoarenaSplatRoute,
