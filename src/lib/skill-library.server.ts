@@ -84,7 +84,9 @@ const SKILLS: SkillMeta[] = Object.entries(skillFiles)
       slug,
       description: String(meta["description"] ?? "").replace(/^"|"$/g, ""),
       whenToUse: asList(meta["when_to_use"]),
-      inputs: asList(meta["inputs"]),
+      inputs: asList(meta["inputs"]).map((line) =>
+        line.replace(/^name:\s*/, "").replace(/,\s*type:.*$/, ""),
+      ),
       hasPlaybook: Object.keys(playbookFiles).some((p) => p.includes(`/${slug}.md`)),
     };
   })
@@ -186,6 +188,59 @@ export function withSkillContext(body: Record<string, unknown>): Record<string, 
 
 export type SkillRun = AgentResult & { skill: string; library: SkillMeta | null };
 
+/** Section of a skill body, by heading name. */
+function section(body: string, heading: string): string {
+  const start = body.indexOf(heading);
+  if (start === -1) return "";
+  const rest = body.slice(start + heading.length);
+  const next = rest.search(/\n##\s/);
+  return (next === -1 ? rest : rest.slice(0, next)).trim();
+}
+
+/**
+ * Deterministic answer from the skill itself, used only when no model route is reachable.
+ * It is the real procedure, not an invented reply, and it says so.
+ */
+function localSkillAnswer(slug: string, inputs: string): string {
+  const raw = rawSkill(slug);
+  if (!raw) return "";
+  const procedure = section(raw.skill, "## Procedure");
+  const check = section(raw.skill, "## Verify before delivery");
+  const lines = [
+    `Skill: ${slug}. No model route is reachable right now, so this is the skill's own procedure, not a model answer.`,
+  ];
+  if (procedure) lines.push("", "Procedure:", procedure);
+  if (slug === "passport-photo-crop") {
+    const sizes = Object.entries(referenceFiles).find(([path]) =>
+      path.endsWith("photo-sizes.json"),
+    )?.[1];
+    if (sizes) {
+      try {
+        const parsed = JSON.parse(sizes) as { countries?: Array<Record<string, unknown>> };
+        const asked = inputs.toLowerCase();
+        const row = (parsed.countries ?? []).find((c) =>
+          asked.includes(String(c["country"] ?? "").toLowerCase()),
+        );
+        if (row) {
+          lines.push(
+            "",
+            `Photo spec on file for ${row["country"]}: ${row["width_mm"]}x${row["height_mm"]} mm, head rule ${row["head_rule"]}.`,
+            `Source: ${row["source"]} · checked: ${row["checked_date"]}. Re-read the embassy page before printing.`,
+          );
+        }
+      } catch {
+        /* reference file unreadable: the procedure above still stands */
+      }
+    }
+  }
+  if (check) lines.push("", "Verify before delivery:", check);
+  lines.push(
+    "",
+    "Send the document details and I will run this with a model route as soon as one answers.",
+  );
+  return lines.join("\n");
+}
+
 /** Run one skill task for real: skill contract + playbook in, model answer out. */
 export async function runSkill(
   slug: string,
@@ -216,5 +271,17 @@ export async function runSkill(
     temperature: 0.3,
     maxTokens: 2048,
   });
+  if (!result.content) {
+    const local = localSkillAnswer(slug, inputs);
+    return {
+      ...result,
+      content: local,
+      provider: "local",
+      model: `skill:${slug}`,
+      badge: "LOCAL",
+      skill: slug,
+      library: meta,
+    };
+  }
   return { ...result, skill: slug, library: meta };
 }
