@@ -14,5 +14,11 @@ Date: 2026-12-20
 
 ## Open questions
 
-- None block this version. Agency-specific retention schedules, approved vendors, and a named privacy contact should be added by the agency before client deployment.
+**Blocking client deployment until answered:**
+
+1. Retention schedule: how long are client passports, bank statements, photos and case files kept, where, and who deletes them?
+2. Named privacy contact: which person answers a client data request, with which email or phone, and within what time?
+3. Approved vendors: which OCR, model, storage and email providers may receive client documents? Anything not listed must stay local.
+
+Non-blocking:
 - Country/route checklists remain intentionally empty until a reviewer checks the relevant official source and records the verification date.

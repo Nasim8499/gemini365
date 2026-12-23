@@ -1,5 +1,5 @@
 ---
-name: "Bank record safe alternative"
+name: "bank-statement-lookalike"
 description: "Refuses bank-statement replicas and offers a clearly separate budget summary from user data."
 when_to_use:
   - "A user requests a bank-statement template or lookalike."
@@ -14,7 +14,17 @@ inputs:
     type: "string, user-specified"
   - name: source
     type: "string, genuine record or official requirement source"
-outputs: "JSON object: {\"statement_replica_created\": false, \"safe_alternative\": string, \"user_supplied_figures\": object or null, \"source\": string, \"TODO: verify\": [string]}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "The request seeks a bank-branded or realistic financial record."
   - "Figures are not explicitly supplied or do not reconcile."

@@ -1,5 +1,5 @@
 ---
-name: "PDF pages to images"
+name: "pdf-to-images"
 description: "Converts user-provided PDF pages into image files while preserving page content."
 when_to_use:
   - "The user needs PDF pages as PNG or JPEG files."
@@ -14,7 +14,17 @@ inputs:
     type: "enum, PNG or JPEG"
   - name: dpi
     type: "integer, requested resolution"
-outputs: "JSON object: {\"files\": [{\"page\": integer, \"filename\": string, \"width_px\": integer, \"height_px\": integer}], \"format\": string}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "No PDF renderer/export tool is available."
   - "Page number is outside the document range."

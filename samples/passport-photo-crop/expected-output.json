@@ -1,0 +1,12 @@
+{
+  "destination": "Schengen (short stay)",
+  "width_mm": 35,
+  "height_mm": 45,
+  "dpi": 300,
+  "expected_pixels": [
+    413,
+    531
+  ],
+  "source": "home-affairs.ec.europa.eu",
+  "checked_date": "not live-verified"
+}

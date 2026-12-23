@@ -1,5 +1,5 @@
 ---
-name: "Document scan cleanup"
+name: "document-scan-edit"
 description: "Improves scan readability without changing the evidence or its factual content."
 when_to_use:
   - "A genuine document scan is tilted, dim, or hard to read."
@@ -12,7 +12,17 @@ inputs:
     type: "list[string], crop, rotate, brightness, contrast"
   - name: consent
     type: "boolean"
-outputs: "JSON object: {\"output_file\": string or null, \"operations_applied\": [string], \"source_preserved\": boolean, \"content_changed\": false}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "No scan/edit tool is available."
   - "The file contains protected or unreadable details."

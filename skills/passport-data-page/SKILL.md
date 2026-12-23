@@ -1,5 +1,5 @@
 ---
-name: "Passport data page"
+name: "passport-data-page"
 description: "Extracts requested fields from a genuine passport data page without filling unreadable values."
 when_to_use:
   - "The applicant asks to transcribe or check fields from their own passport."
@@ -12,7 +12,17 @@ inputs:
     type: "list[string], minimum necessary fields"
   - name: applicant_confirmed
     type: "boolean, whether field review is complete"
-outputs: "JSON object: {\"fields\": {\"field_name\": \"value or empty string\"}, \"uncertain_fields\": [string], \"source_file\": string, \"review_required\": true}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "Image is unreadable, cropped, or not a passport data page."
   - "No OCR or image-view tool is available."

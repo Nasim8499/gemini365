@@ -1,5 +1,5 @@
 ---
-name: "Visa application cover letter"
+name: "cover-letter"
 description: "Drafts a truthful cover letter that organizes the applicant’s own supplied facts."
 when_to_use:
   - "An applicant requests a visa cover letter."
@@ -18,7 +18,17 @@ inputs:
     type: "list[string], genuine documents"
   - name: official_source
     type: "string, source for quoted rules"
-outputs: "Plain-text letter with Date, To, Subject, Applicant, Route, Purpose, Facts, Enclosures, Signature, `source`, and `TODO: verify` fields."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "Required personal facts or route are missing."
   - "Evidence conflicts or cannot support a proposed statement."

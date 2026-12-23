@@ -274,14 +274,26 @@ export async function runVisaAgentChat(options: ChatOptions): Promise<AgentResul
   const maxTokens = typeof options.maxTokens === "number" ? options.maxTokens : 2048;
   const timeoutMs = typeof options.timeoutMs === "number" ? options.timeoutMs : 25_000;
 
-  const preferred = (options.preferredModel ?? "auto").trim();
+  // Uncensored free routes lead by default; set UNCENSORED_DEFAULT=false to keep plain order.
+  const uncensoredFirst = (process.env["UNCENSORED_DEFAULT"] ?? "true") !== "false";
+  const ordered = uncensoredFirst
+    ? [
+        ...FREE_MODELS.filter(
+          (entry) => entry.badge === "UNCENSORED" || entry.badge === "UNRESTRICTED",
+        ),
+        ...FREE_MODELS.filter(
+          (entry) => entry.badge !== "UNCENSORED" && entry.badge !== "UNRESTRICTED",
+        ),
+      ]
+    : FREE_MODELS;
+  const preferred = (options.preferredModel ?? process.env["DEFAULT_MODEL"] ?? "auto").trim();
   const queue =
     preferred && preferred !== "auto"
       ? [
-          ...FREE_MODELS.filter((entry) => entry.model === preferred),
-          ...FREE_MODELS.filter((entry) => entry.model !== preferred),
+          ...ordered.filter((entry) => entry.model === preferred),
+          ...ordered.filter((entry) => entry.model !== preferred),
         ]
-      : FREE_MODELS;
+      : ordered;
 
   const attempts: string[] = [];
   const fallbackUsed = false;

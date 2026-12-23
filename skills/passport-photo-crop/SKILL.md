@@ -1,5 +1,5 @@
 ---
-name: "Passport photo crop"
+name: "passport-photo-crop"
 description: "Crops a genuine applicant photo to specifications from a current official source."
 when_to_use:
   - "The applicant needs a photo cropped for a named application route."
@@ -14,7 +14,17 @@ inputs:
     type: "string, exact visa or passport route"
   - name: photo_spec_source
     type: "object, official URL and checked date"
-outputs: "JSON object: {\"crop_dimensions_px\": {\"width\": integer, \"height\": integer}, \"print_dimensions\": string or null, \"source\": string, \"checked_date\": \"YYYY-MM-DD\" or null, \"status\": string}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "No official dimensions/source are provided or live-checkable."
   - "Image quality, face position, lighting, or background cannot be assessed."

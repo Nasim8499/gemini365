@@ -1,0 +1,16 @@
+{
+  "fields": {
+    "full_name": "SAMPLE ANN TESTPERSON",
+    "passport_number": "X0000000",
+    "nationality": "SAMPLELAND",
+    "date_of_birth": "01 JAN 1990",
+    "expiry_date": "01 JAN 2030"
+  },
+  "uncertain_fields": [
+    "mrz_check_digits"
+  ],
+  "source_file": "specimen-input.png",
+  "source": [],
+  "checked_date": "not live-verified",
+  "review_required": true
+}

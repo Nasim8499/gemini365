@@ -1,5 +1,5 @@
 ---
-name: "Personal appointment reminder"
+name: "appointment-slip"
 description: "Creates a personal reminder from a real appointment confirmation without imitating an official slip."
 when_to_use:
   - "An applicant needs to organize a confirmed appointment."
@@ -16,7 +16,17 @@ inputs:
     type: "string, from confirmation"
   - name: reference
     type: "string, optional and masked"
-outputs: "Plain text headed `PERSONAL REMINDER — NOT AN OFFICIAL APPOINTMENT SLIP` with Name, Date/time, Location, Preparation, Masked reference, and `source`."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "No genuine confirmation is supplied."
   - "Date, time zone, or location is unreadable."

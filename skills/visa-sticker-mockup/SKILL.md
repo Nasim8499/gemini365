@@ -1,5 +1,5 @@
 ---
-name: "Fictional visa sticker mockup"
+name: "visa-sticker-mockup"
 description: "Creates a visibly fictional training specimen that cannot be mistaken for a real visa."
 when_to_use:
   - "A designer needs a training or classroom prop."
@@ -12,7 +12,17 @@ inputs:
     type: "string, invented place name"
   - name: image_tool_available
     type: "boolean"
-outputs: "JSON object: {\"asset_status\": \"fictional specimen\", \"watermark\": \"SPECIMEN — NOT VALID\", \"fictional_issuer\": string, \"file_created\": boolean}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "The user wants a real-looking visa, a real country, genuine marks, or a sticker to pass inspection."
   - "An image tool is unavailable."

@@ -1,9 +1,12 @@
 {
   "consent": true,
-  "source_image": "not-included; sanitized fictional demonstration only",
+  "source_image": "samples/passport-data-page/specimen-input.png (fictional SPECIMEN image included in this repo)",
   "fields_requested": [
     "full_name",
-    "nationality"
+    "passport_number",
+    "nationality",
+    "date_of_birth",
+    "expiry_date"
   ],
   "applicant_confirmed": false
 }

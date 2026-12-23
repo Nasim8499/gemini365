@@ -1,5 +1,5 @@
 ---
-name: "Invitation letter"
+name: "invitation-letter"
 description: "Drafts an invitation letter using only facts confirmed by the host and applicant."
 when_to_use:
   - "A host asks for an invitation letter draft."
@@ -18,7 +18,17 @@ inputs:
     type: "string, explicit responsibility"
   - name: source
     type: "string, supporting evidence or official requirement"
-outputs: "Plain-text letter with Host, Guest, Purpose, Dates, Stay/Costs, Contact, Signature line, `source`, and `TODO: verify` fields."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "Host status, relationship, address, or financial responsibility is uncertain."
   - "Names or dates conflict."

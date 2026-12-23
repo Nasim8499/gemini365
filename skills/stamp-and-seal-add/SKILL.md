@@ -1,5 +1,5 @@
 ---
-name: "Non-official agency mark"
+name: "stamp-and-seal-add"
 description: "Adds only a clearly identified agency label and refuses official-looking stamps or seals."
 when_to_use:
   - "An agency needs its own non-government branding on a letter."
@@ -14,7 +14,17 @@ inputs:
     type: "string, plain non-official label"
   - name: consent
     type: "boolean"
-outputs: "JSON object: {\"mark_added\": boolean, \"mark_text\": string, \"official_seal_added\": false, \"output_file\": string or null}."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "The requested mark imitates a government, bank, employer, notary, or other authority."
   - "The user lacks authority to use the agency mark."

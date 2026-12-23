@@ -1,0 +1,31 @@
+name: skills-lint
+
+on:
+  push:
+    paths:
+      - "skills/**"
+      - "playbooks/**"
+      - "reference/**"
+      - "BEHAVIOR.md"
+      - "LIMITS.md"
+      - "SECURITY.md"
+      - "DECISIONS.md"
+      - ".github/workflows/skills-lint.yml"
+  pull_request:
+    paths:
+      - "skills/**"
+      - "playbooks/**"
+      - "reference/**"
+
+jobs:
+  frontmatter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lint skill frontmatter and structure
+        run: python3 scripts/lint-skills.py
+      - name: Fail on unresolved TODO markers in shipped skills
+        run: python3 scripts/lint-skills.py --fail-todo

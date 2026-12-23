@@ -1,5 +1,5 @@
 ---
-name: "Travel itinerary letter"
+name: "itinerary-letter"
 description: "Drafts a truthful proposed travel itinerary from dates and plans supplied by the applicant."
 when_to_use:
   - "An applicant needs an itinerary letter draft."
@@ -18,7 +18,17 @@ inputs:
     type: "enum, proposed or confirmed"
   - name: source
     type: "string, evidence source for confirmed bookings"
-outputs: "Plain-text letter with Applicant, Purpose, Proposed/Confirmed dates, Destination, Stay/Transit plan, Booking status, `source`, and `TODO: verify` fields."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "Dates or locations are missing or conflict."
   - "A booking is claimed without user evidence."

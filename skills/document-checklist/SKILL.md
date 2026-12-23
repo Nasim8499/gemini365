@@ -1,5 +1,5 @@
 ---
-name: "Visa document checklist"
+name: "document-checklist"
 description: "Builds a route-specific checklist only from current official sources or supplied official text."
 when_to_use:
   - "An applicant requests a document list for a visa route."
@@ -16,7 +16,17 @@ inputs:
     type: "string or null"
   - name: official_sources
     type: "list[object], URL, title, checked date, source text"
-outputs: "Markdown table with columns: Item, Applies to, Required/conditional, Source URL, Checked date, Applicant status, Notes. Unknowns use `TODO: verify`."
+outputs:
+  - name: result
+    type: "object, the skill-specific payload described in Procedure"
+  - name: uncertain_items
+    type: "list[string], anything not readable or not confirmed"
+  - name: source
+    type: "list[{title, url, checked_date}], every official page used; [] when nothing was live-checked"
+  - name: checked_date
+    type: "string, ISO date the official sources were read, or 'not live-verified'"
+  - name: review_required
+    type: "boolean, always true until the applicant confirms the extracted values"
 failure_modes:
   - "Destination, route, or nationality is missing."
   - "No official source is available or source is stale."

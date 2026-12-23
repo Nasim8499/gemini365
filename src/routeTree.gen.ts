@@ -22,6 +22,7 @@ import { Route as ApiArenaSplatRouteImport } from './routes/api/arena.$'
 import { Route as ApiCoarenaSplatRouteImport } from './routes/api/coarena.$'
 import { Route as ApiGatewaySplatRouteImport } from './routes/api/gateway.$'
 import { Route as ApiNearaiSplatRouteImport } from './routes/api/nearai.$'
+import { Route as ApiSkillsLibraryRouteImport } from './routes/api/skills/library'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,13 +89,18 @@ const ApiNearaiSplatRoute = ApiNearaiSplatRouteImport.update({
   path: '/api/nearai/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSkillsLibraryRoute = ApiSkillsLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => ApiSkillsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
   '/api/chat': typeof ApiChatRoute
   '/api/neon': typeof ApiNeonRoute
-  '/api/skills': typeof ApiSkillsRoute
+  '/api/skills': typeof ApiSkillsRouteWithChildren
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/ai/agent': typeof ApiAiAgentRoute
   '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
@@ -103,13 +109,14 @@ export interface FileRoutesByFullPath {
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
   '/api/nearai/$': typeof ApiNearaiSplatRoute
+  '/api/skills/library': typeof ApiSkillsLibraryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
   '/api/chat': typeof ApiChatRoute
   '/api/neon': typeof ApiNeonRoute
-  '/api/skills': typeof ApiSkillsRoute
+  '/api/skills': typeof ApiSkillsRouteWithChildren
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/ai/agent': typeof ApiAiAgentRoute
   '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
   '/api/nearai/$': typeof ApiNearaiSplatRoute
+  '/api/skills/library': typeof ApiSkillsLibraryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,7 +133,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/api/chat': typeof ApiChatRoute
   '/api/neon': typeof ApiNeonRoute
-  '/api/skills': typeof ApiSkillsRoute
+  '/api/skills': typeof ApiSkillsRouteWithChildren
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/ai/agent': typeof ApiAiAgentRoute
   '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
   '/api/nearai/$': typeof ApiNearaiSplatRoute
+  '/api/skills/library': typeof ApiSkillsLibraryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/api/coarena/$'
     | '/api/gateway/$'
     | '/api/nearai/$'
+    | '/api/skills/library'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/api/coarena/$'
     | '/api/gateway/$'
     | '/api/nearai/$'
+    | '/api/skills/library'
   id:
     | '__root__'
     | '/'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/api/coarena/$'
     | '/api/gateway/$'
     | '/api/nearai/$'
+    | '/api/skills/library'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -188,7 +200,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiNeonRoute: typeof ApiNeonRoute
-  ApiSkillsRoute: typeof ApiSkillsRoute
+  ApiSkillsRoute: typeof ApiSkillsRouteWithChildren
   ApiAbliterationSplatRoute: typeof ApiAbliterationSplatRoute
   ApiAiAgentRoute: typeof ApiAiAgentRoute
   ApiAiExtractDocumentRoute: typeof ApiAiExtractDocumentRoute
@@ -292,15 +304,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNearaiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/skills/library': {
+      id: '/api/skills/library'
+      path: '/library'
+      fullPath: '/api/skills/library'
+      preLoaderRoute: typeof ApiSkillsLibraryRouteImport
+      parentRoute: typeof ApiSkillsRoute
+    }
   }
 }
+
+interface ApiSkillsRouteChildren {
+  ApiSkillsLibraryRoute: typeof ApiSkillsLibraryRoute
+}
+
+const ApiSkillsRouteChildren: ApiSkillsRouteChildren = {
+  ApiSkillsLibraryRoute: ApiSkillsLibraryRoute,
+}
+
+const ApiSkillsRouteWithChildren = ApiSkillsRoute._addFileChildren(
+  ApiSkillsRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PrivacyRoute: PrivacyRoute,
   ApiChatRoute: ApiChatRoute,
   ApiNeonRoute: ApiNeonRoute,
-  ApiSkillsRoute: ApiSkillsRoute,
+  ApiSkillsRoute: ApiSkillsRouteWithChildren,
   ApiAbliterationSplatRoute: ApiAbliterationSplatRoute,
   ApiAiAgentRoute: ApiAiAgentRoute,
   ApiAiExtractDocumentRoute: ApiAiExtractDocumentRoute,

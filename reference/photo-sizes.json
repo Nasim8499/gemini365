@@ -1,0 +1,248 @@
+{
+  "note": "Published photo specifications held by VisaHOBe. checked_date 'not live-verified' means the row is the commonly published spec and the embassy page must be re-read before printing. Never print a photo whose row says check embassy page without reading the source first.",
+  "checked_date": "not live-verified",
+  "countries": [
+    {
+      "country": "Portugal",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "32-36 mm chin to crown, plain light background, ICAO 9303 style",
+      "source": "vistos.mne.gov.pt",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Schengen (short stay)",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "32-36 mm chin to crown, white background, 6 months old max",
+      "source": "home-affairs.ec.europa.eu",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Australia",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "32-36 mm face height, plain background, visa photo guidance",
+      "source": "immi.homeaffairs.gov.au",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Canada",
+      "width_mm": 50,
+      "height_mm": 70,
+      "head_rule": "face 31-36 mm chin to crown, white or light background",
+      "source": "canada.ca",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "United Kingdom",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "29-34 mm chin to crown, plain cream or white background",
+      "source": "gov.uk",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "United States",
+      "width_mm": 51,
+      "height_mm": 51,
+      "head_rule": "25-35 mm head height, white background, 2x2 in",
+      "source": "travel.state.gov",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "India",
+      "width_mm": 51,
+      "height_mm": 51,
+      "head_rule": "2x2 in, white background, full face front view",
+      "source": "passportindia.gov.in",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "China",
+      "width_mm": 33,
+      "height_mm": 48,
+      "head_rule": "28-33 mm head height, white background",
+      "source": "visaforchina.cn",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Japan",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "45 mm height x 35 mm width, plain background",
+      "source": "mofa.go.jp",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Bangladesh",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "45 mm height x 35 mm width for MRP, matte paper",
+      "source": "epassport.gov.bd",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Pakistan",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "plain white background, 6 months old max",
+      "source": "nadra.gov.pk",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Nepal",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "plain background, full face front view",
+      "source": "nepaliport.gov.np",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Sri Lanka",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "plain background, full face front view",
+      "source": "immigration.gov.lk",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Turkey",
+      "width_mm": 50,
+      "height_mm": 60,
+      "head_rule": "biometric style, plain white background",
+      "source": "evisa.gov.tr",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Serbia",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "plain light background, ICAO 9303 style",
+      "source": "mfa.gov.rs",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Malaysia",
+      "width_mm": 35,
+      "height_mm": 50,
+      "head_rule": "passport photo 35x50 mm, blue or white background",
+      "source": "imi.gov.my",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Singapore",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "matte or glossy, plain white background, ICAO style",
+      "source": "ica.gov.sg",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Saudi Arabia",
+      "width_mm": 51,
+      "height_mm": 51,
+      "head_rule": "2x2 in, white background, full face",
+      "source": "visa.mofa.gov.sa",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Bahrain",
+      "width_mm": 40,
+      "height_mm": 60,
+      "head_rule": "plain white background, full face front view",
+      "source": "evisa.gov.bh",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "United Arab Emirates",
+      "width_mm": 43,
+      "height_mm": 55,
+      "head_rule": "white background, full face, no head covering except religious",
+      "source": "icp.gov.ae",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Russia",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "plain light background, full face front view",
+      "source": "mid.ru",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "Fiji",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "plain background, full face front view",
+      "source": "immigration.gov.fj",
+      "confidence": "check embassy page",
+      "checked_date": "not live-verified"
+    },
+    {
+      "country": "New Zealand",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_rule": "32-36 mm chin to crown, plain background",
+      "source": "immigration.govt.nz",
+      "confidence": "standard",
+      "checked_date": "not live-verified"
+    }
+  ],
+  "common_rules": [
+    "Colour photo, taken within the last 6 months.",
+    "Plain light background, no shadows, no uniform, no sunglasses.",
+    "Full face, front view, eyes open, mouth closed, neutral expression.",
+    "Head centred, 70-80 percent of the frame height.",
+    "Print at 300 dpi minimum; no inkjet bleed, no perforation marks."
+  ],
+  "crop_targets": {
+    "print_300dpi": {
+      "35x45mm": [
+        413,
+        531
+      ],
+      "50x70mm": [
+        591,
+        827
+      ],
+      "51x51mm": [
+        602,
+        602
+      ],
+      "33x48mm": [
+        390,
+        567
+      ],
+      "40x60mm": [
+        472,
+        709
+      ],
+      "43x55mm": [
+        508,
+        650
+      ]
+    }
+  }
+}
