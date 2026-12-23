@@ -1,14 +1,13 @@
 {
-  "engines": { "node": "22.x" },
   "name": "tanstack_start_ts",
   "private": true,
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --host 0.0.0.0 --port 3000",
+    "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
-    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "preview": "npx --yes wrangler@4.176.0 --cwd .output/server dev --config wrangler.json --ip 0.0.0.0",
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",

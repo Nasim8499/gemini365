@@ -566,13 +566,21 @@ export default function App() {
     // local, instant prompt edits: case changes and removals, every page
     if (/\b(uppercase|upper case|capitali[sz]e all|all caps)\b/i.test(t)) {
       commit(doc.id, doc.pageIdx, (rs) =>
-        rs.map((r) => ({ ...r, newText: (r.edited ? r.newText : r.text).toUpperCase(), edited: true })),
+        rs.map((r) => ({
+          ...r,
+          newText: (r.edited ? r.newText : r.text).toUpperCase(),
+          edited: true,
+        })),
       );
       return say("Set this page to uppercase. Say the page number to change another.");
     }
     if (/\b(lowercase|lower case|small letters)\b/i.test(t)) {
       commit(doc.id, doc.pageIdx, (rs) =>
-        rs.map((r) => ({ ...r, newText: (r.edited ? r.newText : r.text).toLowerCase(), edited: true })),
+        rs.map((r) => ({
+          ...r,
+          newText: (r.edited ? r.newText : r.text).toLowerCase(),
+          edited: true,
+        })),
       );
       return say("Set this page to lowercase.");
     }
@@ -583,9 +591,10 @@ export default function App() {
       const needle = (del[1] ?? "").toLowerCase();
       let n = 0;
       doc.pages.forEach((p, pi) => {
-        const hits = p.regions.filter((r) =>
-          (!selectedId || r.id === selectedId) &&
-          (r.edited ? r.newText : r.text).toLowerCase().includes(needle),
+        const hits = p.regions.filter(
+          (r) =>
+            (!selectedId || r.id === selectedId) &&
+            (r.edited ? r.newText : r.text).toLowerCase().includes(needle),
         );
         if (!hits.length) return;
         n += hits.length;
@@ -1516,7 +1525,7 @@ export default function App() {
               </button>
             </div>
             <div className="mt-5 grid grid-cols-3 gap-1 rounded-2xl bg-white/70 p-1 ring-1 ring-black/5">
-              {(["builtin", "nearai", "abliteration"] as AiProvider[]).map((choice) => (
+              {(["server", "builtin", "nearai", "abliteration"] as AiProvider[]).map((choice) => (
                 <button
                   key={choice}
                   type="button"
@@ -1534,11 +1543,13 @@ export default function App() {
                       : "text-g-sub hover:text-g-ink",
                   )}
                 >
-                  {choice === "builtin"
-                    ? "Built-in (offline)"
-                    : choice === "nearai"
-                      ? "NEAR AI"
-                      : "Abliteration"}
+                  {choice === "server"
+                    ? "Free · Auto"
+                    : choice === "builtin"
+                      ? "Built-in (offline)"
+                      : choice === "nearai"
+                        ? "NEAR AI"
+                        : "Abliteration"}
                 </button>
               ))}
             </div>
@@ -1547,6 +1558,34 @@ export default function App() {
                 Built-in offline assistant: no API key, provider connection, or usage fee. It can
                 organize information you provide and run local OCR/text edits, but it does not
                 generate open-ended model responses or verify live immigration rules.
+              </div>
+            ) : null}
+            {providerDraft === "server" ? (
+              <div className="mt-4 space-y-2 rounded-xl bg-g-surface px-3 py-3 text-sm leading-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">
+                    Auto-fallback (free OpenCode &amp; uncensored)
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    FREE
+                  </span>
+                </div>
+                <p className="text-xs text-g-sub">
+                  No key needed in this browser. The server tries free models first and rotates keys
+                  automatically: DeepSeek V4.1 Flash Free, LongCat 2.5 Preview Free, Dolphin 3.0
+                  (uncensored), Hermes 3 405B (unrestricted), then Kimi K3 and the other free
+                  routes.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {["FREE", "UNCENSORED", "UNRESTRICTED", "AUTO-FALLBACK"].map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-g-sub ring-1 ring-black/5"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               </div>
             ) : null}
             {providerDraft === "nearai" || providerDraft === "abliteration" ? (
@@ -1558,7 +1597,7 @@ export default function App() {
                   browser.
                 </p>
               </div>
-            ) : providerDraft !== "builtin" ? (
+            ) : providerDraft !== "builtin" && providerDraft !== "server" ? (
               <label className="mt-4 block text-sm font-medium">
                 Provider API key
                 <input
@@ -1575,13 +1614,15 @@ export default function App() {
               </label>
             ) : null}
             <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
-              {providerDraft === "gateway"
-                ? "Gateway requests use the server proxy and deployment AI_GATEWAY_API_KEY when no override is entered. Model availability and pricing depend on the Gateway account; load its catalog with Test connection."
-                : providerDraft === "nearai"
-                  ? "NEAR AI calls stay server-side using NEAR_AI_API_KEY. The selected DeepSeek V4.1 Flash 1017 abliteration model is documented at 1,048,576 context tokens; plan and account limits still apply."
-                  : providerDraft === "abliteration"
-                    ? "Abliteration.ai calls stay server-side using ABLITERATION_API_KEY. Its hosted Flash model is documented at 1,048,576 context tokens and has reduced refusals, not guaranteed unrestricted behavior."
-                    : "This browser stores the API key locally and sends it directly to the selected provider. Do not use a key you cannot expose to this browser. For document edits, only detected text is included."}
+              {providerDraft === "server"
+                ? "Free route: the request goes to this deployment's own /api/chat chain, which runs the free OpenCode and OpenRouter models first and only then the owner's fallback keys. No key is stored in this browser."
+                : providerDraft === "gateway"
+                  ? "Gateway requests use the server proxy and deployment AI_GATEWAY_API_KEY when no override is entered. Model availability and pricing depend on the Gateway account; load its catalog with Test connection."
+                  : providerDraft === "nearai"
+                    ? "NEAR AI calls stay server-side using NEAR_AI_API_KEY. The selected DeepSeek V4.1 Flash 1017 abliteration model is documented at 1,048,576 context tokens; plan and account limits still apply."
+                    : providerDraft === "abliteration"
+                      ? "Abliteration.ai calls stay server-side using ABLITERATION_API_KEY. Its hosted Flash model is documented at 1,048,576 context tokens and has reduced refusals, not guaranteed unrestricted behavior."
+                      : "This browser stores the API key locally and sends it directly to the selected provider. Do not use a key you cannot expose to this browser. For document edits, only detected text is included."}
             </div>
             <div className="mt-2 flex items-center gap-3">
               <button

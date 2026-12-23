@@ -15,6 +15,9 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiNeonRouteImport } from './routes/api/neon'
 import { Route as ApiSkillsRouteImport } from './routes/api/skills'
 import { Route as ApiAbliterationSplatRouteImport } from './routes/api/abliteration.$'
+import { Route as ApiAiAgentRouteImport } from './routes/api/ai/agent'
+import { Route as ApiAiExtractDocumentRouteImport } from './routes/api/ai/extract-document'
+import { Route as ApiAiProvidersRouteImport } from './routes/api/ai/providers'
 import { Route as ApiArenaSplatRouteImport } from './routes/api/arena.$'
 import { Route as ApiCoarenaSplatRouteImport } from './routes/api/coarena.$'
 import { Route as ApiGatewaySplatRouteImport } from './routes/api/gateway.$'
@@ -50,6 +53,21 @@ const ApiAbliterationSplatRoute = ApiAbliterationSplatRouteImport.update({
   path: '/api/abliteration/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiAgentRoute = ApiAiAgentRouteImport.update({
+  id: '/api/ai/agent',
+  path: '/api/ai/agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiExtractDocumentRoute = ApiAiExtractDocumentRouteImport.update({
+  id: '/api/ai/extract-document',
+  path: '/api/ai/extract-document',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiProvidersRoute = ApiAiProvidersRouteImport.update({
+  id: '/api/ai/providers',
+  path: '/api/ai/providers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiArenaSplatRoute = ApiArenaSplatRouteImport.update({
   id: '/api/arena/$',
   path: '/api/arena/$',
@@ -78,6 +96,9 @@ export interface FileRoutesByFullPath {
   '/api/neon': typeof ApiNeonRoute
   '/api/skills': typeof ApiSkillsRoute
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
+  '/api/ai/agent': typeof ApiAiAgentRoute
+  '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
+  '/api/ai/providers': typeof ApiAiProvidersRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
@@ -90,6 +111,9 @@ export interface FileRoutesByTo {
   '/api/neon': typeof ApiNeonRoute
   '/api/skills': typeof ApiSkillsRoute
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
+  '/api/ai/agent': typeof ApiAiAgentRoute
+  '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
+  '/api/ai/providers': typeof ApiAiProvidersRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
@@ -103,6 +127,9 @@ export interface FileRoutesById {
   '/api/neon': typeof ApiNeonRoute
   '/api/skills': typeof ApiSkillsRoute
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
+  '/api/ai/agent': typeof ApiAiAgentRoute
+  '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
+  '/api/ai/providers': typeof ApiAiProvidersRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
   '/api/gateway/$': typeof ApiGatewaySplatRoute
@@ -117,6 +144,9 @@ export interface FileRouteTypes {
     | '/api/neon'
     | '/api/skills'
     | '/api/abliteration/$'
+    | '/api/ai/agent'
+    | '/api/ai/extract-document'
+    | '/api/ai/providers'
     | '/api/arena/$'
     | '/api/coarena/$'
     | '/api/gateway/$'
@@ -129,6 +159,9 @@ export interface FileRouteTypes {
     | '/api/neon'
     | '/api/skills'
     | '/api/abliteration/$'
+    | '/api/ai/agent'
+    | '/api/ai/extract-document'
+    | '/api/ai/providers'
     | '/api/arena/$'
     | '/api/coarena/$'
     | '/api/gateway/$'
@@ -141,6 +174,9 @@ export interface FileRouteTypes {
     | '/api/neon'
     | '/api/skills'
     | '/api/abliteration/$'
+    | '/api/ai/agent'
+    | '/api/ai/extract-document'
+    | '/api/ai/providers'
     | '/api/arena/$'
     | '/api/coarena/$'
     | '/api/gateway/$'
@@ -154,6 +190,9 @@ export interface RootRouteChildren {
   ApiNeonRoute: typeof ApiNeonRoute
   ApiSkillsRoute: typeof ApiSkillsRoute
   ApiAbliterationSplatRoute: typeof ApiAbliterationSplatRoute
+  ApiAiAgentRoute: typeof ApiAiAgentRoute
+  ApiAiExtractDocumentRoute: typeof ApiAiExtractDocumentRoute
+  ApiAiProvidersRoute: typeof ApiAiProvidersRoute
   ApiArenaSplatRoute: typeof ApiArenaSplatRoute
   ApiCoarenaSplatRoute: typeof ApiCoarenaSplatRoute
   ApiGatewaySplatRoute: typeof ApiGatewaySplatRoute
@@ -204,6 +243,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAbliterationSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/agent': {
+      id: '/api/ai/agent'
+      path: '/api/ai/agent'
+      fullPath: '/api/ai/agent'
+      preLoaderRoute: typeof ApiAiAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/extract-document': {
+      id: '/api/ai/extract-document'
+      path: '/api/ai/extract-document'
+      fullPath: '/api/ai/extract-document'
+      preLoaderRoute: typeof ApiAiExtractDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/providers': {
+      id: '/api/ai/providers'
+      path: '/api/ai/providers'
+      fullPath: '/api/ai/providers'
+      preLoaderRoute: typeof ApiAiProvidersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/arena/$': {
       id: '/api/arena/$'
       path: '/api/arena/$'
@@ -242,6 +302,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNeonRoute: ApiNeonRoute,
   ApiSkillsRoute: ApiSkillsRoute,
   ApiAbliterationSplatRoute: ApiAbliterationSplatRoute,
+  ApiAiAgentRoute: ApiAiAgentRoute,
+  ApiAiExtractDocumentRoute: ApiAiExtractDocumentRoute,
+  ApiAiProvidersRoute: ApiAiProvidersRoute,
   ApiArenaSplatRoute: ApiArenaSplatRoute,
   ApiCoarenaSplatRoute: ApiCoarenaSplatRoute,
   ApiGatewaySplatRoute: ApiGatewaySplatRoute,
