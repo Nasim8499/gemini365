@@ -218,9 +218,11 @@ function localSkillAnswer(slug: string, inputs: string): string {
       try {
         const parsed = JSON.parse(sizes) as { countries?: Array<Record<string, unknown>> };
         const asked = inputs.toLowerCase();
-        const row = (parsed.countries ?? []).find((c) =>
-          asked.includes(String(c["country"] ?? "").toLowerCase()),
-        );
+        const row = (parsed.countries ?? []).find((c) => {
+          const name = String(c["country"] ?? "").toLowerCase();
+          const head = name.split(" (")[0] ?? name;
+          return Boolean(head) && asked.includes(head);
+        });
         if (row) {
           lines.push(
             "",
