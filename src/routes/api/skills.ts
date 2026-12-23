@@ -9,13 +9,26 @@ import { BRAIN } from "@/lib/brain.server";
  *        through the same server-side provider chain the composer uses.
  */
 
-type Provider = { name: string; upstream: string; key?: string; model: string; tune?: Record<string, unknown> };
+type Provider = {
+  name: string;
+  upstream: string;
+  key?: string;
+  model: string;
+  tune?: Record<string, unknown>;
+};
 
 function providers(): Provider[] {
   const env = process.env as Record<string, string | undefined>;
   return [
-    { name: "arena-flash", upstream: "https://api.arena.ai/v1", key: env["ARENA_API_KEY"], model: "gemini-3.8-flash" },
-    { name: "arena-luna", upstream: "https://api.arena.ai/v1", key: env["LMARINA_API_KEY"], model: "gpt-6-luna" },
+    {
+      name: "longcat-2.6",
+      upstream: (env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1").replace(
+        /\/+$/,
+        "",
+      ),
+      key: env["LONGCAT_API_KEY"] ?? env["LONG_CAT_API_KEY"],
+      model: "LongCat-2.6-Flash-Preview",
+    },
     {
       name: "abliterated-large",
       upstream: "https://api.abliteration.ai/v1",
@@ -23,7 +36,12 @@ function providers(): Provider[] {
       model: "abliterated-model-large-v2",
       tune: { reasoning_effort: "low", temperature: 0.4 },
     },
-    { name: "lovable", upstream: "https://ai.gateway.lovable.dev/v1", key: env["LOVABLE_API_KEY"], model: "google/gemini-3-flash" },
+    {
+      name: "lovable",
+      upstream: "https://ai.gateway.lovable.dev/v1",
+      key: env["LOVABLE_API_KEY"],
+      model: "google/gemini-3-flash",
+    },
   ].filter((p) => Boolean(p.key)) as Provider[];
 }
 
@@ -60,7 +78,13 @@ export const Route = createFileRoute("/api/skills")({
             const res = await fetch(`${p.upstream}/chat/completions`, {
               method: "POST",
               headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-              body: JSON.stringify({ ...(p.tune ?? {}), model: p.model, messages, stream: true, max_tokens: 4096 }),
+              body: JSON.stringify({
+                ...(p.tune ?? {}),
+                model: p.model,
+                messages,
+                stream: true,
+                max_tokens: 4096,
+              }),
               signal: controller.signal,
             });
             if (!res.ok) {

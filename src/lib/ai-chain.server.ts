@@ -20,9 +20,9 @@ const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /**
- * Free-first routes: OpenCode Inference and OpenRouter :free models answer before any
- * paid route, so the composer costs nothing while free quota lasts. Keys are read on the
- * server only and rotated: the primary, then the backup, then the extra workspace keys.
+ * Free-first routes: the owner's unlimited LongCat route, then OpenCode Inference and
+ * OpenRouter :free models. Arena and Coarena are gone. Keys are read on the server only
+ * and rotated: the primary, then the backup, then the extra workspace keys.
  */
 function freeProviders(): Provider[] {
   const env = process.env as Record<string, string | undefined>;
@@ -44,7 +44,6 @@ function freeProviders(): Provider[] {
   );
   const out: Provider[] = [];
   for (const entry of FREE_MODELS) {
-    if (entry.badge === "FALLBACK") continue;
     const keys =
       entry.provider === "opencode" ? opencode : entry.provider === "openrouter" ? openrouter : [];
     const upstream = entry.provider === "opencode" ? opencodeBase : openrouterBase;
@@ -65,34 +64,22 @@ function providers(): Provider[] {
   return [
     ...freeProviders(),
     {
-      name: "arena-flash",
-      upstream: "https://api.arena.ai/v1",
-      key: env["ARENA_API_KEY"],
-      model: "gemini-3.8-flash",
+      name: "longcat-2.6",
+      upstream: (env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1").replace(
+        /\/+$/,
+        "",
+      ),
+      key: env["LONGCAT_API_KEY"] ?? env["LONG_CAT_API_KEY"],
+      model: "LongCat-2.6-Flash-Preview",
     },
     {
-      name: "arena-luna",
-      upstream: "https://api.arena.ai/v1",
-      key: env["LMARINA_API_KEY"],
-      model: "gpt-6-luna",
-    },
-    {
-      name: "arena-luna-2",
-      upstream: "https://api.arena.ai/v1",
-      key: env["LMARINA_API_KEY_2"],
-      model: "gpt-6-luna",
-    },
-    {
-      name: "coarena",
-      upstream: "https://coarena.ai/api/v1",
-      key: env["COARENA_API_KEY"],
-      model: "chatgpt luna",
-    },
-    {
-      name: "coarena-2",
-      upstream: "https://coarena.ai/api/v1",
-      key: env["COARENA_API_KEY_2"],
-      model: "chatgpt luna",
+      name: "longcat-2.5",
+      upstream: (env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1").replace(
+        /\/+$/,
+        "",
+      ),
+      key: env["LONGCAT_API_KEY"] ?? env["LONG_CAT_API_KEY"],
+      model: "LongCat-2.5",
     },
     // Lovable's own gateway: present automatically in Lovable-hosted builds, so the
     // published Lovable site answers even before any key is added there.

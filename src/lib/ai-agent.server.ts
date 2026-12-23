@@ -8,8 +8,6 @@
  *   1-3. OpenCode Inference free models (OpenCode key, rotated on 401/429)
  *   4-5. OpenRouter :free uncensored / unrestricted models
  *   6.   More OpenCode free routes (MiMo, Nemotron, Jev, Flint…)
- *   7.   Owner's existing live providers (Arena / Coarena) so a free-quota outage
- *        never leaves the composer silent.
  */
 
 export type AgentResult = {
@@ -23,7 +21,7 @@ export type AgentResult = {
 };
 
 type FreeModel = {
-  provider: "opencode" | "openrouter" | "arena" | "coarena";
+  provider: "longcat" | "opencode" | "openrouter";
   model: string;
   label: string;
   badge: "FREE" | "UNCENSORED" | "UNRESTRICTED" | "FALLBACK";
@@ -36,11 +34,27 @@ const OPENCODE_BASE = (
 const OPENROUTER_BASE = (
   process.env["OPENROUTER_BASE_URL"] ?? "https://openrouter.ai/api/v1"
 ).replace(/\/+$/, "");
-const ARENA_BASE = "https://api.arena.ai/v1";
-const COARENA_BASE = "https://coarena.ai/api/v1";
+/** LongCat platform (OpenAI-compatible): the owner's unlimited chat route. */
+const LONGCAT_BASE = (
+  process.env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1"
+).replace(/\/+$/, "");
 
 /** Free registry, in priority order. */
 export const FREE_MODELS: FreeModel[] = [
+  {
+    provider: "longcat",
+    model: "LongCat-2.6-Flash-Preview",
+    label: "LongCat 2.6 Flash Preview",
+    badge: "FREE",
+    note: "unlimited chat, fast reasoning",
+  },
+  {
+    provider: "longcat",
+    model: "LongCat-2.5",
+    label: "LongCat 2.5",
+    badge: "FREE",
+    note: "unlimited chat, long context",
+  },
   {
     provider: "opencode",
     model: "deepseek-v4.1-flash-free",
@@ -76,7 +90,6 @@ export const FREE_MODELS: FreeModel[] = [
     note: "OpenRouter free",
   },
   { provider: "opencode", model: "kimi-k3", label: "Kimi K3", badge: "FREE" },
-  // Real free routes that answered on the OpenCode gateway.
   {
     provider: "opencode",
     model: "mimo-v2.6-flash-free",
@@ -111,10 +124,6 @@ export const FREE_MODELS: FreeModel[] = [
     badge: "FREE",
   },
   { provider: "opencode", model: "iceman-free", label: "Iceman Free", badge: "FREE" },
-  // Owner's already-live routes, used only when every free route is rate limited.
-  { provider: "arena", model: "gpt-6-luna", label: "Arena Luna", badge: "FALLBACK" },
-  { provider: "arena", model: "gemini-3.8-flash", label: "Arena Flash", badge: "FALLBACK" },
-  { provider: "coarena", model: "chatgpt luna", label: "Coarena Luna", badge: "FALLBACK" },
 ];
 
 function env(name: string): string {
@@ -137,35 +146,24 @@ function openrouterKeys(): string[] {
   );
 }
 
-function arenaKeys(): string[] {
-  return [
-    env("LMARINA_API_KEY"),
-    env("LMARINA_API_KEY_2"),
-    env("LMARINA_API_KEY_3"),
-    env("LMARINA_API_KEY_4"),
-    env("ARENA_API_KEY"),
-  ].filter((key, i, all) => Boolean(key) && all.indexOf(key) === i);
-}
-
-function coarenaKeys(): string[] {
-  return [env("COARENA_API_KEY"), env("COARENA_API_KEY_2")].filter(
-    (key, i, all) => Boolean(key) && all.indexOf(key) === i,
+function longcatKeys(): string[] {
+  return [env("LONGCAT_API_KEY"), env("LONG_CAT_API_KEY"), env("LONGCAT_BACKUP_API_KEY")].filter(
+    (key, index, all) => Boolean(key) && all.indexOf(key) === index,
   );
 }
 
 function endpointFor(provider: FreeModel["provider"]): { base: string; keys: string[] } {
   if (provider === "opencode") return { base: OPENCODE_BASE, keys: opencodeKeys() };
   if (provider === "openrouter") return { base: OPENROUTER_BASE, keys: openrouterKeys() };
-  if (provider === "arena") return { base: ARENA_BASE, keys: arenaKeys() };
-  return { base: COARENA_BASE, keys: coarenaKeys() };
+  return { base: LONGCAT_BASE, keys: longcatKeys() };
 }
 
 /** Provider presence for the UI. Booleans only, never the keys themselves. */
-export function providerStatus(): { opencode: boolean; openrouter: boolean; fallback: boolean } {
+export function providerStatus(): { longcat: boolean; opencode: boolean; openrouter: boolean } {
   return {
+    longcat: longcatKeys().length > 0,
     opencode: opencodeKeys().length > 0,
     openrouter: openrouterKeys().length > 0,
-    fallback: arenaKeys().length > 0 || coarenaKeys().length > 0,
   };
 }
 
@@ -286,8 +284,7 @@ export async function runVisaAgentChat(options: ChatOptions): Promise<AgentResul
       : FREE_MODELS;
 
   const attempts: string[] = [];
-  let fallbackUsed = false;
-  let servedByFree = false;
+  const fallbackUsed = false;
 
   for (const entry of queue) {
     const { base, keys } = endpointFor(entry.provider);
@@ -295,7 +292,6 @@ export async function runVisaAgentChat(options: ChatOptions): Promise<AgentResul
       attempts.push(`${entry.model}: no key for ${entry.provider}`);
       continue;
     }
-    if (entry.badge === "FALLBACK" && servedByFree) continue;
     for (const key of keys) {
       const result = await callModel(
         base,
@@ -307,13 +303,11 @@ export async function runVisaAgentChat(options: ChatOptions): Promise<AgentResul
         timeoutMs,
       );
       if (result.ok) {
-        if (entry.badge === "FALLBACK") fallbackUsed = true;
-        else servedByFree = true;
         return {
           provider: entry.provider,
           model: entry.model,
           content: result.content,
-          fallbackUsed,
+          fallbackUsed: false,
           badge: entry.badge,
           attempts,
         };
@@ -327,7 +321,7 @@ export async function runVisaAgentChat(options: ChatOptions): Promise<AgentResul
     provider: "none",
     model: "none",
     content: "",
-    fallbackUsed,
+    fallbackUsed: true,
     badge: "NONE",
     attempts,
   };
