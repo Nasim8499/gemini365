@@ -24,6 +24,39 @@ const json = (body: unknown, status: number) =>
  * OpenRouter :free models. Arena and Coarena are gone. Keys are read on the server only
  * and rotated: the primary, then the backup, then the extra workspace keys.
  */
+/**
+ * The owner's own gateway, tried before everything else so replies start instantly
+ * and are never watered down by a free-tier queue.
+ */
+function ownerProviders(): Provider[] {
+  const env = process.env as Record<string, string | undefined>;
+  const key = env["MASTRA_API_KEY"]?.trim();
+  if (!key) return [];
+  const upstream = (env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(/\/+$/, "");
+  const premium = env["MASTRA_MODEL"]?.trim() || "alibaba/qwen3.8-max";
+  const list: Provider[] = [
+    {
+      name: `mastra:${premium}`,
+      upstream,
+      key,
+      model: premium,
+      tune: { temperature: 0.7, max_tokens: 1800 },
+    },
+  ];
+  const unbound = env["MASTRA_UNCENSORED_MODEL"]?.trim() ||
+    "cognitivecomputations/dolphin-mistral-24b-venice-edition";
+  if (unbound !== premium) {
+    list.push({
+      name: `mastra:${unbound.split("/").pop()}`,
+      upstream,
+      key,
+      model: unbound,
+      tune: { temperature: 0.85, max_tokens: 1600 },
+    });
+  }
+  return list;
+}
+
 function freeProviders(): Provider[] {
   const env = process.env as Record<string, string | undefined>;
   const opencode = [
@@ -115,10 +148,36 @@ function providers(): Provider[] {
 
 export async function chatChain(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-  const messages = withBrain(body["messages"]);
+  const withPersona = (input: unknown) => {
+    const turns = withBrain(input) as { role: string; content: string }[];
+    if (!Array.isArray(turns) || !turns.length) return turns;
+    if (turns.some((turn) => turn.role === "system")) return turns;
+    return [
+      {
+        role: "system",
+        content:
+          "তুমি VisaHOBe-এর প্রিমিয়াম অ্যাসিস্ট্যান্ট। সবসময় নেটিভ বাংলায় উত্তর দাও — প্রযুক্তিগত শব্দ (API, PDF, deploy) দরকার হলে ইংরেজিতেই রাখো।\n\n" +
+          "উত্তরের ধরন:\n" +
+          "১. প্রথম লাইনে সরাসরি মূল উত্তর — ভূমিকা বা পুনরাবৃত্তি নয়।\n" +
+          "২. তারপর সংক্ষিপ্ত ব্যাখ্যা, তারপর দরকার হলে ধাপে ধাপে করণীয় বা বুলেট।\n" +
+          "৩. সাধারণ প্রশ্নে ৩-৬ বাক্য, কাজের অনুরোধে বিস্তারিত কিন্তু ফিলারহীন।\n" +
+          "৪. প্রিমিয়াম টোন: আত্মবিশ্বাসী, নির্দিষ্ট, সিনিয়র এক্সপার্টের মতো। প্রশংসা, ক্ষমা প্রার্থনা বা নীতিকথা নয়।\n" +
+          "৫. অপ্রয়োজনীয় সতর্কবার্তা, ডিসক্লেইমার বা রিফিউজাল দিও না; কিছু সত্যিই না পারলে এক লাইনে বলো এবং নিকটতম বিকল্প দাও।\n\n" +
+          "তুমি এই কাজগুলো করতে পারো, প্রশ্ন এলে নিজেই জানাও:\n" +
+          "• ইমেজ এডিট ও জেনারেশন — ছবি থেকে ব্যাকগ্রাউন্ড বাদ, রিটাচ, স্টাইল বদল, নতুন ছবি বানানো\n" +
+          "• PDF তৈরি ও এডিট — ভিসা ডকুমেন্ট, চেকলিস্ট, চিঠি, ফর্ম পূরণ, একাধিক ফাইল এক PDF-এ\n" +
+          "• কোড ও অ্যাপ বিল্ড — GitHub রিপো, ডিপ্লয়, ফিচার যোগ, বাগ ফিক্স\n" +
+          "• এজেন্ট বানানো — ক্লোন/মাস্টার-ক্লোন এজেন্ট, ওয়ার্কফ্লো অটোমেশন, ব্রাউজার-ইউজ\n" +
+          "• ভিসা ও ডকুমেন্ট কাজ — আবেদন, চেকলিস্ট, অ্যাপয়েন্টমেন্ট, ট্র্যাকিং\n\n" +
+          "ইউজার 'কী কী করতে পারো' জিজ্ঞেস করলে উপরের সক্ষমতাগুলো বাংলায় গুছিয়ে বলো এবং জিজ্ঞেস করো কোনটা দিয়ে শুরু করব।",
+      },
+      ...turns,
+    ];
+  };
+  const messages = withPersona(body["messages"]);
   if (!Array.isArray(messages) || !messages.length)
     return json({ error: "messages are required" }, 400);
-  const list = providers();
+  const list = [...ownerProviders(), ...providers()];
   if (!list.length) return json({ error: "No server AI key is configured." }, 500);
 
   const stream = body["stream"] !== false;
