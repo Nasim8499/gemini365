@@ -1,51 +1,18 @@
 import { visaModeForPrompt } from "./visa-guidance";
 
-/** Deterministic offline guidance. It intentionally avoids presenting itself as a generative model. */
+/** Offline guidance only: never represents generated or live-verified advice. */
 export function localAssistantReply(prompt: string): string {
   const text = prompt.trim();
   const mode = visaModeForPrompt(text);
-  const bangla = /[\u0980-\u09FF]/.test(text);
-  const details =
-    mode === "student"
-      ? bangla
-        ? [
-            "কোন দেশে যেতে চান?",
-            "কোন ডিগ্রি ও বিষয়?",
-            "আপনার মোট বাজেট কত?",
-            "আপনার বর্তমান শিক্ষাগত যোগ্যতা কী?",
-          ]
-        : [
-            "Destination country?",
-            "Degree level and field?",
-            "Total budget?",
-            "Current education/qualifications?",
-          ]
-      : mode === "work"
-        ? bangla
-          ? ["কোন দেশে যেতে চান?", "কোন কাজ/দক্ষতার পদ?", "নিয়োগকর্তা বা লিখিত job offer আছে কি?"]
-          : [
-              "Destination country?",
-              "Job/skill category?",
-              "Do you have an employer or written job offer?",
-            ]
-        : [];
-
-  if (/\b(summar|summary|সারাংশ|সংক্ষেপ)\b/i.test(text)) {
-    return bangla
-      ? "আমি অফলাইনে চালু আছি। কোনো লেখা বা ডকুমেন্টের অংশ এখানে পেস্ট করুন—আমি দেওয়া তথ্যের ভিত্তিতে একটি সংক্ষিপ্ত সারাংশ সাজিয়ে দেব।"
-      : "I’m running in offline mode. Paste the text or document excerpt you want summarized, and I can organize a concise summary from the information you provide.";
+  const intro = "আমি VisaMOTion, VisaHOBe-এর অফলাইন সহকারী। আপনার দেওয়া তথ্য গুছিয়ে পরিকল্পনা ও নথির প্রস্তুতিতে সাহায্য করতে পারি। এই মোডে অনলাইন AI বা সরাসরি ওয়েব যাচাই নেই।";
+  const verification = "আবেদন করার আগে গন্তব্য দেশের সরকারি ইমিগ্রেশন বা দূতাবাসের ওয়েবসাইটে বর্তমান নিয়ম যাচাই করুন। ফি, সময়সীমা বা ভিসার ফলাফল নিশ্চিত করছি না।";
+  if (/(summar|summary|সারাংশ|সংক্ষেপ)/i.test(text))
+    return `${intro}\n\nনথির সারাংশ প্রস্তুতি\n১. যে লেখার সারাংশ চান, সেটি এখানে পেস্ট করুন।\n২. কোন অংশ গুরুত্বপূর্ণ এবং কার জন্য সারাংশ দরকার তা জানান।\n৩. ব্যক্তিগত নম্বর, ব্যাংকের তথ্য ও অপ্রয়োজনীয় সংবেদনশীল তথ্য বাদ দিন।\n\nমূল লেখার নাম, তারিখ ও সংখ্যার অর্থ না বদলে বিষয়গুলো গুছিয়ে নিতে সাহায্য করব। লেখা না দেখে কোনো তথ্য বানিয়ে সারাংশ দেব না।`;
+  if (mode) {
+    const questions = mode === "student"
+      ? ["কোন দেশে পড়তে যেতে চান?", "কোন ডিগ্রি ও বিষয় বেছে নিয়েছেন?", "আপনার মোট বাজেট কত?", "বর্তমান শিক্ষাগত যোগ্যতা ও ভাষা পরীক্ষার অবস্থা কী?", "ভর্তির আবেদন বা অফার লেটার আছে কি?"]
+      : ["কোন দেশে কাজ করতে যেতে চান?", "আপনার কাজের ধরন ও দক্ষতা কী?", "নিয়োগকর্তা বা লিখিত চাকরির প্রস্তাব আছে কি?", "আপনি এখন আবেদন প্রক্রিয়ার কোন পর্যায়ে আছেন?"];
+    return `${intro}\n\n${mode === "student" ? "শিক্ষার্থী ভিসার প্রস্তুতি" : "কাজের ভিসার প্রস্তুতি"}\nনির্দিষ্ট পরবর্তী ধাপ সাজাতে আগে জানান:\n${questions.map((q, i) => `${i + 1}. ${q}`).join("\n")}\n\nএখন যা গুছিয়ে রাখতে পারেন\n১. আপনার বর্তমান নথির তালিকা এবং প্রতিটির মেয়াদ লিখে রাখুন। এটি কোনো দেশের বাধ্যতামূলক নথির তালিকা নয়।\n২. নিজের পরিচয়, শিক্ষাগত বা কাজের তথ্য সব নথিতে মিলিয়ে দেখুন।\n৩. যেসব তথ্য নেই বা নিশ্চিত নন, সেগুলো আলাদা করে চিহ্নিত করুন।\n৪. গন্তব্যের সরকারি নির্দেশনা সংগ্রহ করুন; সেটি দিলে তার ভিত্তিতে প্রস্তুতির তালিকা সাজাতে সাহায্য করব।\n\n${verification}${mode === "work" ? " টাকা দেওয়ার আগে সরকারি পোর্টালে নিয়োগকর্তা, স্পনসর ও কাজের অনুমতির সত্যতা যাচাই করুন।" : ""}`;
   }
-  if (mode && details.length) {
-    return bangla
-      ? `আমি VisaHOBe-এর বিল্ট-ইন অফলাইন সহকারী। নির্ভুলভাবে পরবর্তী ধাপ সাজাতে আগে জানান:\n${details.map((x) => `• ${x}`).join("\n")}\n\nদেশভেদে নিয়ম বদলায়; আমি লাইভ সরকারি তথ্য যাচাই করছি না। আবেদন করার আগে সংশ্লিষ্ট সরকারি ইমিগ্রেশন/দূতাবাসের ওয়েবসাইটে যাচাই করুন।`
-      : `I’m VisaHOBe’s built-in offline assistant. To tailor the next-step checklist, please share:\n${details.map((x) => `• ${x}`).join("\n")}\n\nRequirements vary by country. I have not checked live government information; verify current rules on the destination’s official immigration or embassy website before applying.`;
-  }
-  if (/\b(visa|immigration|embassy|study abroad|work permit|student)\b/i.test(text)) {
-    return bangla
-      ? "আমি অফলাইনে আছি এবং লাইভ ভিসা-নিয়ম যাচাই করতে পারি না। শিক্ষার্থীর জন্য গন্তব্য দেশ, ডিগ্রি, বিষয় ও বাজেট; কাজের জন্য গন্তব্য, কাজের ধরন ও job offer-এর অবস্থা জানান। তারপর আমি আপনার দেওয়া তথ্যের ভিত্তিতে একটি সাধারণ চেকলিস্ট সাজাতে সাহায্য করব। সরকারি নিয়ম সংশ্লিষ্ট ইমিগ্রেশন/দূতাবাসে যাচাই করুন।"
-      : "I’m available offline, but can’t verify live visa rules. For study guidance, share your destination, degree level, field, and budget. For work guidance, share destination, job/skill category, and whether you have an offer. I can then organize a general checklist from your details. Confirm current requirements with the official immigration authority or embassy.";
-  }
-  return bangla
-    ? "আমি VisaHOBe-এর বিল্ট-ইন অফলাইন সহকারী। আমি আপনার দেওয়া তথ্য গুছিয়ে চেকলিস্ট, পরিকল্পনা বা ডকুমেন্টের সারাংশ তৈরি করতে পারি; তবে লাইভ ওয়েব অনুসন্ধান বা AI মডেল সংযোগ নেই। কী নিয়ে সাহায্য চান?"
-    : "I’m VisaHOBe’s built-in offline assistant. I can organize information you provide into checklists, plans, or document summaries, but I don’t have live web access or a connected generative AI model. What would you like help with?";
+  return `${intro}\n\nকীভাবে শুরু করবেন\n১. আপনার লক্ষ্য লিখুন: পড়াশোনা, কাজ, ভ্রমণ, নাকি নথি প্রস্তুতি।\n২. গন্তব্য দেশ এবং আবেদন প্রক্রিয়ার বর্তমান অবস্থা জানান।\n৩. কোন বিষয় আটকে আছে তা লিখুন; প্রয়োজন হলে সংশ্লিষ্ট লেখার অংশ পেস্ট করুন।\n\nআমি কীভাবে সাহায্য করতে পারি\nআপনার দেওয়া তথ্য থেকে প্রস্তুতির তালিকা, কাজের অগ্রাধিকার, প্রশ্নের তালিকা এবং নথির কাঠামো গুছিয়ে দিতে পারি। সরকারি অনুমোদন, আসল নথি বা আপনার হয়ে জমা দেওয়ার দাবি করি না।\n\n${verification}`;
 }

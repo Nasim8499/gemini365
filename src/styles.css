@@ -504,3 +504,16 @@ input[type="range"] { accent-color: #4285f4; }
   .edit-bloom, .edit-bloom::after, .morph-text, .edit-rail-dots i { animation: none; }
   .edit-bloom { display: none; }
 }
+
+.visamotion-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-inline-start: 3px;
+  vertical-align: text-bottom;
+  background: var(--color-g-blue);
+  animation: caret-blink 900ms ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .visamotion-caret { display: none; animation: none; }
+}

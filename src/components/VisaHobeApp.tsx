@@ -31,7 +31,7 @@ import { phaseLabel, pulseEdit, type EditPhase } from "../lib/edit-fx";
 import Sparkle from "./Sparkle";
 import Stage from "./Stage";
 import LaunchDashboard from "./LaunchDashboard";
-import LinkText from "./LinkText";
+import AnimatedReply from "./AnimatedReply";
 import { analyzeRegion } from "../lib/analyze";
 import { detectRegions, docFromCanvas, docFromFile, exportDoc, regionFromBox } from "../lib/docs";
 import { onOcrProgress, setOcrLanguage, type OcrLanguage } from "../lib/ocr";
@@ -506,9 +506,7 @@ export default function App() {
         },
       );
     } catch (err) {
-      const detail =
-        err instanceof Error ? err.message : "The selected provider could not be reached.";
-      const fallback = `The selected AI provider is unavailable (${detail}). Here is the built-in offline response instead:\n\n${localAssistantReply(userText)}`;
+      const fallback = `অনলাইন সহকারী এখন সংযোগ করতে পারছে না। নিচে অফলাইন নির্দেশনা দেওয়া হলো:\n\n${localAssistantReply(userText)}`;
       setChatTurns((prev) =>
         prev.map((m) => (m.id === assistantId ? { ...m, content: fallback } : m)),
       );
@@ -1362,17 +1360,17 @@ export default function App() {
                       >
                         {turn.role === "assistant" && (
                           <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-g-blue">
-                            Rahim AI · NSpace VisaHOBe
+                            VisaMOTion
                           </div>
                         )}
                         {turn.content ? (
                           turn.role === "assistant" ? (
-                            <LinkText text={turn.content} />
+                            <AnimatedReply text={turn.content} animate={turn.id === chatTurns[chatTurns.length - 1]?.id} />
                           ) : (
                             turn.content
                           )
                         ) : (
-                          <span className="text-g-sub">Thinking…</span>
+                          <span className="text-g-sub">উত্তর তৈরি হচ্ছে…</span>
                         )}
                       </div>
                     ))}
@@ -1881,7 +1879,7 @@ function Landing({
                 >
                   {turn.role === "assistant" && (
                     <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-g-blue">
-                      Rahim AI · NSpace VisaHOBe
+                      VisaMOTion
                     </div>
                   )}
                   {turn.content ? (
@@ -1894,14 +1892,14 @@ function Landing({
                             "reply-streaming",
                         )}
                       >
-                        <LinkText text={turn.content} />
+                        <AnimatedReply text={turn.content} animate={turn.id === chatTurns[chatTurns.length - 1]?.id} />
                       </div>
                     ) : (
                       turn.content
                     )
                   ) : (
                     <span className="inline-flex items-center gap-2 text-sm text-g-sub">
-                      <Sparkle size={16} spin /> Thinking…
+                      <Sparkle size={16} spin /> উত্তর তৈরি হচ্ছে…
                     </span>
                   )}
                 </article>

@@ -73,7 +73,7 @@ const DEFAULT_SKILLS: AgentSkill[] = [
 
 export function createAgentState(): AgentState {
   return {
-    personalization: { name: "", language: "bn", responseStyle: "step-by-step", goals: "" },
+    personalization: { name: "", language: "bn", responseStyle: "detailed", goals: "" },
     skills: DEFAULT_SKILLS,
     knowledge: [],
     tasks: [],
@@ -217,5 +217,5 @@ export async function askAgent(
       provider: options?.provider,
     },
   );
-  return answer.slice(0, 12000);
+  return answer;
 }
