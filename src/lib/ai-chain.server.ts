@@ -4,6 +4,7 @@
  * Keys never leave the server.
  */
 
+import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { withBrain } from "./brain.server";
 import { FREE_MODELS } from "./ai-agent.server";
 
@@ -114,14 +115,6 @@ function providers(): Provider[] {
       key: env["LONGCAT_API_KEY"] ?? env["LONG_CAT_API_KEY"],
       model: "LongCat-2.5",
     },
-    // Lovable's own gateway: present automatically in Lovable-hosted builds, so the
-    // published Lovable site answers even before any key is added there.
-    {
-      name: "lovable",
-      upstream: "https://ai.gateway.lovable.dev/v1",
-      key: env["LOVABLE_API_KEY"],
-      model: "google/gemini-3-flash",
-    },
     {
       name: "vercel-gateway",
       upstream: "https://ai-gateway.vercel.sh/v1",
@@ -177,10 +170,36 @@ export async function chatChain(request: Request): Promise<Response> {
   const messages = withPersona(body["messages"]);
   if (!Array.isArray(messages) || !messages.length)
     return json({ error: "messages are required" }, 400);
+  const stream = body["stream"] !== false;
+  const env = process.env as Record<string, string | undefined>;
+
+  // Lovable's built-in AI answers first; the other routes only run when it cannot.
+  if (stream && env["LOVABLE_API_KEY"]) {
+    try {
+      const turns = (messages as { role: string; content: unknown }[]).flatMap((turn) =>
+        (turn.role === "system" || turn.role === "user" || turn.role === "assistant") &&
+        typeof turn.content === "string"
+          ? [{ role: turn.role, content: turn.content }]
+          : [],
+      );
+      const reply = await streamChatCompletion({ model: "openai/gpt-6.1-sol", messages: turns });
+      return new Response(reply.toResponse().body, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          "x-provider": "lovable",
+        },
+      });
+    } catch (error) {
+      if (error instanceof GatewayError)
+        console.error("lovable chat", error.code, error.httpStatus, error.ids);
+      else console.error("lovable chat", error);
+    }
+  }
+
   const list = [...ownerProviders(), ...providers()];
   if (!list.length) return json({ error: "No server AI key is configured." }, 500);
-
-  const stream = body["stream"] !== false;
   // Editor tools ask for JSON: forward their tuning instead of dropping it.
   const tuning: Record<string, unknown> = {};
   for (const key of ["temperature", "response_format", "top_p", "stop"] as const) {

@@ -32,8 +32,11 @@ import Sparkle from "./Sparkle";
 import Stage from "./Stage";
 import LaunchDashboard from "./LaunchDashboard";
 import AnimatedReply from "./AnimatedReply";
-import { analyzeRegion } from "../lib/analyze";
-import { detectRegions, docFromCanvas, docFromFile, exportDoc, regionFromBox } from "../lib/docs";
+import { useServerFn } from "@tanstack/react-start";
+import { analyzeRegion, fontString } from "../lib/analyze";
+import { applyOps, currentText, summarizeChanges, type AppliedChange } from "../lib/doc-edit";
+import { planDocEdit } from "../lib/doc-edit.functions";
+import { detectRegions, docFromCanvas, docFromFile, exportDoc, regionFromBox, uid } from "../lib/docs";
 import { onOcrProgress, setOcrLanguage, type OcrLanguage } from "../lib/ocr";
 import { mergeDetectedRegions } from "../lib/regions";
 import {
@@ -160,6 +163,8 @@ export default function App() {
   const landingImg = useRef<HTMLInputElement>(null);
   const landingPdf = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const editChatRef = useRef<HTMLDivElement>(null);
+  const planEdit = useServerFn(planDocEdit);
 
   const doc = useMemo(() => docs.find((d) => d.id === activeId) ?? null, [docs, activeId]);
   const page = doc ? doc.pages[doc.pageIdx] : null;
@@ -515,6 +520,92 @@ export default function App() {
     }
   };
 
+  /** Chat-driven editing: the built-in AI maps the message to exact lines, then the page updates live. */
+  const runDocEdit = async (t: string): Promise<boolean> => {
+    if (!doc) return false;
+    const lines = doc.pages
+      .flatMap((p, pi) =>
+        p.regions.map((r) => ({ id: r.id, page: pi + 1, text: currentText(r).slice(0, 600) })),
+      )
+      .filter((line) => line.text.trim())
+      .slice(0, 800);
+    if (!lines.length) return false;
+    const userId = `u-${Date.now()}`;
+    const assistantId = `a-${Date.now() + 1}`;
+    const drop = () => setChatTurns((prev) => prev.filter((m) => m.id !== userId && m.id !== assistantId));
+    const answer = (content: string) =>
+      setChatTurns((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content } : m)));
+    setChatTurns((prev) => [
+      ...prev,
+      { id: userId, role: "user", content: t },
+      { id: assistantId, role: "assistant", content: "" },
+    ]);
+    setChatStreaming(true);
+    setEditPhase("read");
+    try {
+      setEditPhase("plan");
+      const result = await planEdit({ data: { instruction: t, regions: lines, selectedId } }).catch(
+        () => null,
+      );
+      if (!result?.ok) {
+        drop();
+        return false;
+      }
+      if (result.plan.intent === "chat") {
+        drop();
+        setEditPhase(null);
+        setChatStreaming(false);
+        await runRealtimeChat(t);
+        return true;
+      }
+      setEditPhase("apply");
+      const ruler = document.createElement("canvas").getContext("2d");
+      const measure = (like: Region, text: string) => {
+        if (!ruler) return like.w;
+        ruler.font = fontString(like.font, like.size, like.bold, like.italic);
+        return Math.max(...text.split("\n").map((line) => ruler.measureText(line).width));
+      };
+      const applied: AppliedChange[] = [];
+      let firstPage = -1;
+      doc.pages.forEach((p, pi) => {
+        const ids = new Set(p.regions.map((r) => r.id));
+        const ops = result.plan.operations.filter((op) => ids.has(op.regionId));
+        if (!ops.length) return;
+        const out = applyOps(p.regions, ops, {
+          measure,
+          newId: () => uid("r"),
+          pageHeight: p.height,
+        });
+        if (!out.applied.length) return;
+        if (firstPage < 0) firstPage = pi;
+        applied.push(...out.applied);
+        commit(doc.id, pi, () => out.regions);
+      });
+      if (applied.length) {
+        if (firstPage !== doc.pageIdx)
+          setDocs((ds) => ds.map((d) => (d.id === doc.id ? { ...d, pageIdx: firstPage } : d)));
+        setSelectedId(applied[0]!.id);
+        setEditPhase("done");
+        answer(summarizeChanges(applied));
+      } else {
+        setEditPhase(null);
+        answer(
+          result.plan.reply ||
+            "ডকুমেন্টে কোনো পরিবর্তন করা হয়নি। কোন লেখাটি বদলাতে, যোগ করতে বা মুছতে চান তা নির্দিষ্ট করে লিখুন।",
+        );
+      }
+      return true;
+    } finally {
+      setChatStreaming(false);
+      setTimeout(() => setEditPhase(null), 1400);
+    }
+  };
+
+  useEffect(() => {
+    const box = editChatRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [chatTurns]);
+
   const handlePrompt = async (text: string) => {
     const t = text.trim();
     if (!t) return;
@@ -538,16 +629,7 @@ export default function App() {
       await runRealtimeChat(t);
       return;
     }
-    if (
-      (visaModeForPrompt(t) ||
-        /\b(visa|immigration|embassy|attestation|apostille|BDT|IELTS|resume|CV|PCC|BMET)\b/i.test(
-          t,
-        )) &&
-      !/^(please\s+)?(replace|change|swap|edit)\b/i.test(t)
-    ) {
-      await runRealtimeChat(t);
-      return;
-    }
+    let localMiss: string | null = null;
     if (/^undo$/i.test(t)) return undo();
     if (/^redo$/i.test(t)) return redo();
     if (/^(re-?detect|scan|detect)/i.test(t)) return void detect(doc.id, doc.pageIdx);
@@ -603,7 +685,7 @@ export default function App() {
         );
       });
       if (n) return say(`Cleared ${n} matching region${n === 1 ? "" : "s"}.`);
-      return say(`Nothing on the document matches "${del[1]}".`);
+      localMiss = `Nothing on the document matches "${del[1]}".`;
     }
     const m = t.match(
       /^(?:please\s+)?(?:replace|change|swap|edit)\s+["“'‘]?(.+?)["”'’]?\s+(?:with|to|by|into)\s+["“'‘]?(.+?)["”'’]?$/i,
@@ -641,18 +723,9 @@ export default function App() {
         say(
           `Done – replaced “${from}” with “${to}” in ${count} place${count === 1 ? "" : "s"}, inpainting the original glyphs.`,
         );
-      } else {
-        say(
-          `I couldn't find “${from}” in the detected text. Check the spelling or pick a region manually.`,
-        );
+        return;
       }
-      return;
-    }
-    if (!apiKey && !apiBaseUrl.trim() && provider !== "gateway") {
-      say(
-        "For natural-language edits or translation, configure an AI provider in settings. Simple “replace … with …” commands work without AI.",
-      );
-      return;
+      localMiss = `I couldn't find “${from}” in the detected text. Check the spelling or pick a region manually.`;
     }
     if (
       /\b(?:invent|fabricate|fake|forge|add|create|make|mark)\b.{0,80}\b(?:approval|approved|visa|passport|bank|salary|signature|stamp|account|balance)\b/i.test(
@@ -661,6 +734,22 @@ export default function App() {
     ) {
       say(
         "I can't create or falsify approvals, identity details, bank data, signatures, or other document facts.",
+      );
+      return;
+    }
+    // Everything else is read by the built-in AI: it edits the document or answers the question.
+    if (await runDocEdit(t)) return;
+    if (
+      visaModeForPrompt(t) ||
+      /\b(visa|immigration|embassy|attestation|apostille|BDT|IELTS|resume|CV|PCC|BMET)\b/i.test(t)
+    ) {
+      await runRealtimeChat(t);
+      return;
+    }
+    if (localMiss) return say(localMiss);
+    if (!apiKey && !apiBaseUrl.trim() && provider !== "gateway") {
+      say(
+        "For natural-language edits or translation, configure an AI provider in settings. Simple “replace … with …” commands work without AI.",
       );
       return;
     }
@@ -1347,7 +1436,7 @@ export default function App() {
                   </div>
                 )}
                 {chatTurns.length > 0 && (
-                  <div className="thin-scroll mb-2 max-h-56 space-y-2 overflow-y-auto rounded-2xl bg-white/65 p-3 ring-1 ring-black/5">
+                  <div ref={editChatRef} className="thin-scroll mb-2 max-h-56 space-y-2 overflow-y-auto rounded-2xl bg-white/65 p-3 ring-1 ring-black/5">
                     {chatTurns.slice(-6).map((turn) => (
                       <div
                         key={turn.id}
