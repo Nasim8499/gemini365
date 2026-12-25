@@ -98,6 +98,24 @@ function providers(): Provider[] {
   return [
     ...freeProviders(),
     {
+      name: "mastra-gemini-flash-lite",
+      upstream: (env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(/\/+$/, ""),
+      key: env["MASTRA_API_KEY"] ?? env["MASTRA_GATEWAY_API_KEY"],
+      model: "google/gemini-2.5-flash-lite",
+    },
+    {
+      name: "mastra-deepseek-chat",
+      upstream: (env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(/\/+$/, ""),
+      key: env["MASTRA_API_KEY"] ?? env["MASTRA_GATEWAY_API_KEY"],
+      model: "deepseek/deepseek-chat",
+    },
+    {
+      name: "mastra-gpt-6.2-sol",
+      upstream: (env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(/\/+$/, ""),
+      key: env["MASTRA_API_KEY"] ?? env["MASTRA_GATEWAY_API_KEY"],
+      model: "openai/gpt-6.2-sol",
+    },
+    {
       name: "longcat-2.6",
       upstream: (env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1").replace(
         /\/+$/,

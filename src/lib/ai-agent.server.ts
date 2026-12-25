@@ -21,7 +21,7 @@ export type AgentResult = {
 };
 
 type FreeModel = {
-  provider: "longcat" | "opencode" | "openrouter";
+  provider: "longcat" | "opencode" | "openrouter" | "mastra";
   model: string;
   label: string;
   badge: "FREE" | "UNCENSORED" | "UNRESTRICTED" | "FALLBACK";
@@ -38,6 +38,12 @@ const OPENROUTER_BASE = (
 const LONGCAT_BASE = (
   process.env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1"
 ).replace(/\/+$/, "");
+
+/** Mastra Gateway (OpenAI-compatible, 747 models, metered): the reliable paid backstop. */
+const MASTRA_BASE = (process.env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(
+  /\/+$/,
+  "",
+);
 
 /** Free registry, in priority order. */
 export const FREE_MODELS: FreeModel[] = [
@@ -124,6 +130,38 @@ export const FREE_MODELS: FreeModel[] = [
     badge: "FREE",
   },
   { provider: "opencode", model: "iceman-free", label: "Iceman Free", badge: "FREE" },
+  {
+    provider: "mastra",
+    model: "google/gemini-2.5-flash-lite",
+    label: "Gemini 2.5 Flash Lite (Mastra)",
+    badge: "FALLBACK",
+    note: "cheap, fast, reliable",
+  },
+  {
+    provider: "mastra",
+    model: "deepseek/deepseek-chat",
+    label: "DeepSeek Chat (Mastra)",
+    badge: "FALLBACK",
+  },
+  {
+    provider: "mastra",
+    model: "anthropic/claude-haiku-4.5",
+    label: "Claude Haiku 4.5 (Mastra)",
+    badge: "FALLBACK",
+  },
+  {
+    provider: "mastra",
+    model: "openai/gpt-4.1-mini",
+    label: "GPT-4.1 mini (Mastra)",
+    badge: "FALLBACK",
+  },
+  {
+    provider: "mastra",
+    model: "openai/gpt-6.2-sol",
+    label: "GPT-6.2 Sol (Mastra)",
+    badge: "FALLBACK",
+    note: "strongest available backstop",
+  },
 ];
 
 function env(name: string): string {
@@ -152,16 +190,29 @@ function longcatKeys(): string[] {
   );
 }
 
+function mastraKeys(): string[] {
+  return [env("MASTRA_API_KEY"), env("MASTRA_GATEWAY_API_KEY")].filter(
+    (key, index, all) => Boolean(key) && all.indexOf(key) === index,
+  );
+}
+
 function endpointFor(provider: FreeModel["provider"]): { base: string; keys: string[] } {
   if (provider === "opencode") return { base: OPENCODE_BASE, keys: opencodeKeys() };
   if (provider === "openrouter") return { base: OPENROUTER_BASE, keys: openrouterKeys() };
+  if (provider === "mastra") return { base: MASTRA_BASE, keys: mastraKeys() };
   return { base: LONGCAT_BASE, keys: longcatKeys() };
 }
 
 /** Provider presence for the UI. Booleans only, never the keys themselves. */
-export function providerStatus(): { longcat: boolean; opencode: boolean; openrouter: boolean } {
+export function providerStatus(): {
+  longcat: boolean;
+  opencode: boolean;
+  openrouter: boolean;
+  mastra: boolean;
+} {
   return {
     longcat: longcatKeys().length > 0,
+    mastra: mastraKeys().length > 0,
     opencode: opencodeKeys().length > 0,
     openrouter: openrouterKeys().length > 0,
   };
