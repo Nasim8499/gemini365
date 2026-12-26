@@ -164,8 +164,8 @@ export const FREE_MODELS: FreeModel[] = [
   },
   {
     provider: "bridge",
-    model: "gpt-6-luna",
-    label: "Owner bridge (Arena gpt-6-luna)",
+    model: "gemini-3.8-flash",
+    label: "Owner bridge (Arena Gemini 3.8 Flash)",
     badge: "FALLBACK",
     note: "temporary: keeps replies live until the free keys are added",
   },
