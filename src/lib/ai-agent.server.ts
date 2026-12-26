@@ -162,6 +162,13 @@ export const FREE_MODELS: FreeModel[] = [
     badge: "FALLBACK",
     note: "strongest available backstop",
   },
+  {
+    provider: "bridge",
+    model: "gpt-6-luna",
+    label: "Owner bridge (Arena gpt-6-luna)",
+    badge: "FALLBACK",
+    note: "temporary: keeps replies live until the free keys are added",
+  },
 ];
 
 /** Temporary bridge: the owner's Arena key keeps replies live until the free keys land. */
