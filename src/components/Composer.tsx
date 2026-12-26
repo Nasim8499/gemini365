@@ -2,12 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, FileText, ImagePlus, Plus, X } from "lucide-react";
 import { cn } from "../utils/cn";
 
+export type ComposerChip = {
+  label: string;
+  /** Prompt dropped into the box when the chip is picked. */
+  value?: string;
+  icon?: React.ReactNode;
+  /** Runs instead of filling the box (used for the library shortcut). */
+  onClick?: () => void;
+};
+
 interface Props {
   placeholder: string;
   onSubmit: (text: string) => void;
   onFiles: (files: FileList | File[]) => void;
   disabled?: boolean;
-  chips?: { label: string; value: string }[] | undefined;
+  chips?: ComposerChip[] | undefined;
   className?: string;
 }
 
@@ -133,12 +142,26 @@ export default function Composer({
 
       {chips && chips.length > 0 && (
         <div className="no-scrollbar -mx-3 mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:justify-center sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0">
-          {chips.map((c) => (
+          {chips.map((c, i) => (
             <button
               key={c.label}
-              onClick={() => setValue(c.value)}
-              className="tactile shrink-0 whitespace-nowrap rounded-full bg-white/80 px-4 py-2.5 text-sm text-g-ink ring-1 ring-black/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md sm:py-2"
+              type="button"
+              onClick={() => {
+                if (c.onClick) {
+                  c.onClick();
+                  return;
+                }
+                setValue(c.value ?? "");
+                requestAnimationFrame(() => ta.current?.focus());
+              }}
+              style={{ animationDelay: `${i * 45}ms` }}
+              className="chip-in tactile group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/80 px-4 py-2.5 text-sm text-g-ink ring-1 ring-black/10 backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md sm:py-2"
             >
+              {c.icon && (
+                <span className="text-g-sub transition-colors group-hover:text-g-blue">
+                  {c.icon}
+                </span>
+              )}
               {c.label}
             </button>
           ))}

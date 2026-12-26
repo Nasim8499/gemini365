@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Background from "./Background";
 import Composer from "./Composer";
+import { composerChips } from "./SkillChips";
 import EditPanel from "./EditPanel";
 import Sidebar from "./Sidebar";
 import AgentHub from "./AgentHub";
@@ -1134,6 +1135,7 @@ export default function App() {
             onFiles={onFiles}
             onPickImage={() => landingImg.current?.click()}
             onPickPdf={() => landingPdf.current?.click()}
+            onSkills={() => setDrawer("skills")}
             disabled={!!busy || chatStreaming}
             chatTurns={chatTurns}
             chatStreaming={chatStreaming}
@@ -1922,6 +1924,7 @@ function Landing({
   onFiles,
   onPickImage,
   onPickPdf,
+  onSkills,
   disabled,
   chatTurns,
   chatStreaming,
@@ -1930,6 +1933,7 @@ function Landing({
   onFiles: (f: FileList | File[]) => void;
   onPickImage: () => void;
   onPickPdf: () => void;
+  onSkills: () => void;
   disabled: boolean;
   chatTurns: { id: string; role: "user" | "assistant"; content: string }[];
   chatStreaming: boolean;
@@ -1968,6 +1972,12 @@ function Landing({
       color: "#d96570",
     },
   ];
+
+  const chips = composerChips({
+    onOpenLibrary: onSkills,
+    onPickImage,
+    onPickPdf,
+  });
 
   const hasChat = chatTurns.length > 0;
 
@@ -2074,6 +2084,7 @@ function Landing({
             placeholder="Message VisaHOBe or upload a file…"
             onSubmit={onSubmit}
             onFiles={onFiles}
+            chips={chips}
             disabled={disabled}
           />
         </div>

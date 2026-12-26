@@ -240,10 +240,17 @@ body {
 @keyframes drift5 { 0% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(-12vmax,-7vmax,0) scale(1.2); } 100% { transform: translate3d(11vmax,9vmax,0) scale(.92); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .blob, .g-gradient-text, .g-ring::before, .scan-line, .live-dot::after, .shimmer-bar, .float-greeting {
+  .blob, .g-gradient-text, .g-ring::before, .scan-line, .live-dot::after, .shimmer-bar, .float-greeting, .chip-in {
     animation: none !important;
   }
 }
+
+/* ---------- composer quick-access chips ---------- */
+@keyframes chipIn {
+  from { opacity: 0; transform: translateY(7px) scale(.95); }
+  to { opacity: 1; transform: none; }
+}
+.chip-in { animation: chipIn .34s cubic-bezier(.2,.8,.25,1) both; }
 
 /* ---------- Gemini-style gradient text + sparkle ---------- */
 .g-gradient-text {

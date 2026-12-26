@@ -110,7 +110,7 @@ export default function WorkspaceDrawers({
               {kind === "browser" && "Cloud Browser"}
               {kind === "skills" && "Skills"}
             </h2>
-            <p className="flex items-center gap-1.5 text-xs text-g-sub">
+            <div className="flex items-center gap-1.5 text-xs text-g-sub">
               <span className="live-dot" aria-hidden="true" />
               {kind === "skills" && <SkillsPanel onUsePrompt={onUsePrompt} />}
 
@@ -118,7 +118,7 @@ export default function WorkspaceDrawers({
               {kind === "gbp" && gbpStatus}
               {kind === "browser" && (handoff ? "Handoff active — Manual control" : "Live preview ready")}
               {kind === "skills" && "48 skills · always available"}
-            </p>
+            </div>
           </div>
           <button onClick={onClose} aria-label="Close panel" className="tactile grid h-10 w-10 place-items-center rounded-full hover:bg-black/5">
             <X size={19} />
