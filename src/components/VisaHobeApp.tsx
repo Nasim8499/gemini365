@@ -1868,15 +1868,37 @@ export default function App() {
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={() => {
+                  // Wipe the credential from this device and from live state at once.
+                  try {
+                    localStorage.removeItem("visahobe.coarena-key");
+                    localStorage.removeItem("visahobe.coarena-base-url");
+                    localStorage.removeItem("visahobe.coarena-model");
+                  } catch {
+                    /* storage blocked: state is still cleared below */
+                  }
                   setKeyDraft("");
-                  setKeyCheck(null);
+                  setBaseUrlDraft("");
+                  setModelDraft("");
+                  setModels([]);
+                  setApiKey("");
+                  setApiBaseUrl("");
+                  setModelId("");
+                  setKeyCheck("API key cleared from this device.");
                 }}
                 className="mr-auto rounded-full px-4 py-2 text-sm text-red-700 hover:bg-red-50"
               >
                 Clear key
               </button>
               <button
-                onClick={() => setSettingsOpen(false)}
+                onClick={() => {
+                  // Revert every unsaved draft to the saved values.
+                  setKeyDraft(apiKey);
+                  setBaseUrlDraft(apiBaseUrl);
+                  setModelDraft(modelId);
+                  setProviderDraft(provider);
+                  setKeyCheck(null);
+                  setSettingsOpen(false);
+                }}
                 className="rounded-full px-4 py-2 text-sm hover:bg-g-hover"
               >
                 Cancel
