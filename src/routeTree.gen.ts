@@ -17,6 +17,7 @@ import { Route as ApiSkillsRouteImport } from './routes/api/skills'
 import { Route as ApiAbliterationSplatRouteImport } from './routes/api/abliteration.$'
 import { Route as ApiAiAgentRouteImport } from './routes/api/ai/agent'
 import { Route as ApiAiExtractDocumentRouteImport } from './routes/api/ai/extract-document'
+import { Route as ApiAiPdfChatRouteImport } from './routes/api/ai/pdf-chat'
 import { Route as ApiAiProvidersRouteImport } from './routes/api/ai/providers'
 import { Route as ApiArenaSplatRouteImport } from './routes/api/arena.$'
 import { Route as ApiCoarenaSplatRouteImport } from './routes/api/coarena.$'
@@ -64,6 +65,11 @@ const ApiAiExtractDocumentRoute = ApiAiExtractDocumentRouteImport.update({
   path: '/api/ai/extract-document',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiPdfChatRoute = ApiAiPdfChatRouteImport.update({
+  id: '/api/ai/pdf-chat',
+  path: '/api/ai/pdf-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiProvidersRoute = ApiAiProvidersRouteImport.update({
   id: '/api/ai/providers',
   path: '/api/ai/providers',
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/ai/agent': typeof ApiAiAgentRoute
   '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
+  '/api/ai/pdf-chat': typeof ApiAiPdfChatRoute
   '/api/ai/providers': typeof ApiAiProvidersRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/ai/agent': typeof ApiAiAgentRoute
   '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
+  '/api/ai/pdf-chat': typeof ApiAiPdfChatRoute
   '/api/ai/providers': typeof ApiAiProvidersRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/api/abliteration/$': typeof ApiAbliterationSplatRoute
   '/api/ai/agent': typeof ApiAiAgentRoute
   '/api/ai/extract-document': typeof ApiAiExtractDocumentRoute
+  '/api/ai/pdf-chat': typeof ApiAiPdfChatRoute
   '/api/ai/providers': typeof ApiAiProvidersRoute
   '/api/arena/$': typeof ApiArenaSplatRoute
   '/api/coarena/$': typeof ApiCoarenaSplatRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/api/abliteration/$'
     | '/api/ai/agent'
     | '/api/ai/extract-document'
+    | '/api/ai/pdf-chat'
     | '/api/ai/providers'
     | '/api/arena/$'
     | '/api/coarena/$'
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/api/abliteration/$'
     | '/api/ai/agent'
     | '/api/ai/extract-document'
+    | '/api/ai/pdf-chat'
     | '/api/ai/providers'
     | '/api/arena/$'
     | '/api/coarena/$'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/api/abliteration/$'
     | '/api/ai/agent'
     | '/api/ai/extract-document'
+    | '/api/ai/pdf-chat'
     | '/api/ai/providers'
     | '/api/arena/$'
     | '/api/coarena/$'
@@ -204,6 +216,7 @@ export interface RootRouteChildren {
   ApiAbliterationSplatRoute: typeof ApiAbliterationSplatRoute
   ApiAiAgentRoute: typeof ApiAiAgentRoute
   ApiAiExtractDocumentRoute: typeof ApiAiExtractDocumentRoute
+  ApiAiPdfChatRoute: typeof ApiAiPdfChatRoute
   ApiAiProvidersRoute: typeof ApiAiProvidersRoute
   ApiArenaSplatRoute: typeof ApiArenaSplatRoute
   ApiCoarenaSplatRoute: typeof ApiCoarenaSplatRoute
@@ -267,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/extract-document'
       fullPath: '/api/ai/extract-document'
       preLoaderRoute: typeof ApiAiExtractDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/pdf-chat': {
+      id: '/api/ai/pdf-chat'
+      path: '/api/ai/pdf-chat'
+      fullPath: '/api/ai/pdf-chat'
+      preLoaderRoute: typeof ApiAiPdfChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai/providers': {
@@ -335,6 +355,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAbliterationSplatRoute: ApiAbliterationSplatRoute,
   ApiAiAgentRoute: ApiAiAgentRoute,
   ApiAiExtractDocumentRoute: ApiAiExtractDocumentRoute,
+  ApiAiPdfChatRoute: ApiAiPdfChatRoute,
   ApiAiProvidersRoute: ApiAiProvidersRoute,
   ApiArenaSplatRoute: ApiArenaSplatRoute,
   ApiCoarenaSplatRoute: ApiCoarenaSplatRoute,

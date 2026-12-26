@@ -33,7 +33,10 @@ function ownerProviders(): Provider[] {
   const env = process.env as Record<string, string | undefined>;
   const key = env["MASTRA_API_KEY"]?.trim();
   if (!key) return [];
-  const upstream = (env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(/\/+$/, "");
+  const upstream = (env["MASTRA_BASE_URL"] ?? "https://gateway-api.mastra.ai/v1").replace(
+    /\/+$/,
+    "",
+  );
   const premium = env["MASTRA_MODEL"]?.trim() || "alibaba/qwen3.8-max";
   const list: Provider[] = [
     {
@@ -44,7 +47,8 @@ function ownerProviders(): Provider[] {
       tune: { temperature: 0.7, max_tokens: 1800 },
     },
   ];
-  const unbound = env["MASTRA_UNCENSORED_MODEL"]?.trim() ||
+  const unbound =
+    env["MASTRA_UNCENSORED_MODEL"]?.trim() ||
     "cognitivecomputations/dolphin-mistral-24b-venice-edition";
   if (unbound !== premium) {
     list.push({
@@ -200,7 +204,12 @@ export async function chatChain(request: Request): Promise<Response> {
           ? [{ role: turn.role, content: turn.content }]
           : [],
       );
-      const reply = await streamChatCompletion({ model: "openai/gpt-6.1-sol", messages: turns });
+      // Two copies of the gateway SDK types are installed, so the call is narrowed here.
+      const stream = streamChatCompletion as unknown as (options: {
+        model: string;
+        messages: unknown;
+      }) => Promise<{ toResponse: () => Response }>;
+      const reply = await stream({ model: "openai/gpt-6.1-sol", messages: turns });
       return new Response(reply.toResponse().body, {
         status: 200,
         headers: {

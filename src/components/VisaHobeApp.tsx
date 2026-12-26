@@ -20,6 +20,7 @@ import {
   PanelLeft,
   PanelRight,
   Maximize2,
+  MessageSquareText,
 } from "lucide-react";
 import Background from "./Background";
 import Composer from "./Composer";
@@ -27,6 +28,7 @@ import EditPanel from "./EditPanel";
 import Sidebar from "./Sidebar";
 import AgentHub from "./AgentHub";
 import WorkspaceDrawers, { type DrawerKind } from "./WorkspaceDrawers";
+import PdfChatPanel, { type PdfPageText } from "./PdfChatPanel";
 import { phaseLabel, pulseEdit, type EditPhase } from "../lib/edit-fx";
 import Sparkle from "./Sparkle";
 import Stage from "./Stage";
@@ -36,7 +38,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { analyzeRegion, fontString } from "../lib/analyze";
 import { applyOps, currentText, summarizeChanges, type AppliedChange } from "../lib/doc-edit";
 import { planDocEdit } from "../lib/doc-edit.functions";
-import { detectRegions, docFromCanvas, docFromFile, exportDoc, regionFromBox, uid } from "../lib/docs";
+import {
+  detectRegions,
+  docFromCanvas,
+  docFromFile,
+  exportDoc,
+  regionFromBox,
+  uid,
+} from "../lib/docs";
 import { onOcrProgress, setOcrLanguage, type OcrLanguage } from "../lib/ocr";
 import { mergeDetectedRegions } from "../lib/regions";
 import {
@@ -114,6 +123,7 @@ export default function App() {
   const [selectOpen, setSelectOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [pdfChatOpen, setPdfChatOpen] = useState(false);
   const [compare, setCompare] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -168,6 +178,17 @@ export default function App() {
 
   const doc = useMemo(() => docs.find((d) => d.id === activeId) ?? null, [docs, activeId]);
   const page = doc ? doc.pages[doc.pageIdx] : null;
+  /** Every readable line of the open document, page by page, for grounded PDF chat. */
+  const pdfPages = useMemo<PdfPageText[]>(() => {
+    if (!doc) return [];
+    return doc.pages.map((p, i) => ({
+      page: i + 1,
+      text: p.regions
+        .map((r) => currentText(r).trim())
+        .filter(Boolean)
+        .join(" "),
+    }));
+  }, [doc]);
   const agentDocumentText = useMemo(
     () =>
       doc?.pages
@@ -532,7 +553,8 @@ export default function App() {
     if (!lines.length) return false;
     const userId = `u-${Date.now()}`;
     const assistantId = `a-${Date.now() + 1}`;
-    const drop = () => setChatTurns((prev) => prev.filter((m) => m.id !== userId && m.id !== assistantId));
+    const drop = () =>
+      setChatTurns((prev) => prev.filter((m) => m.id !== userId && m.id !== assistantId));
     const answer = (content: string) =>
       setChatTurns((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content } : m)));
     setChatTurns((prev) => [
@@ -1224,6 +1246,12 @@ export default function App() {
                   <Maximize2 size={17} />
                 </IconBtn>
                 <IconBtn
+                  onClick={() => setPdfChatOpen((v) => !v)}
+                  label={pdfChatOpen ? "Hide PDF chat" : "Ask this PDF"}
+                >
+                  <MessageSquareText size={17} />
+                </IconBtn>
+                <IconBtn
                   onClick={() => setEditPanelOpen((v) => !v)}
                   label={editPanelOpen ? "Hide editor" : "Show editor"}
                 >
@@ -1248,6 +1276,15 @@ export default function App() {
                   onDraw={drawRegion}
                   onErase={eraseRegion}
                   onResize={resizeRegion}
+                />
+                <PdfChatPanel
+                  open={pdfChatOpen}
+                  onClose={() => setPdfChatOpen(false)}
+                  pages={pdfPages}
+                  onJump={(n) => {
+                    const target = doc?.pages?.[n - 1];
+                    if (target) setPageIdx(n - 1);
+                  }}
                 />
                 <div
                   className="absolute left-3 top-1/2 z-30 hidden -translate-y-1/2 md:flex flex-col gap-1 rounded-2xl border border-white/50 bg-white/75 p-1.5 shadow-xl backdrop-blur-2xl"
@@ -1436,7 +1473,10 @@ export default function App() {
                   </div>
                 )}
                 {chatTurns.length > 0 && (
-                  <div ref={editChatRef} className="thin-scroll mb-2 max-h-56 space-y-2 overflow-y-auto rounded-2xl bg-white/65 p-3 ring-1 ring-black/5">
+                  <div
+                    ref={editChatRef}
+                    className="thin-scroll mb-2 max-h-56 space-y-2 overflow-y-auto rounded-2xl bg-white/65 p-3 ring-1 ring-black/5"
+                  >
                     {chatTurns.slice(-6).map((turn) => (
                       <div
                         key={turn.id}
@@ -1454,7 +1494,10 @@ export default function App() {
                         )}
                         {turn.content ? (
                           turn.role === "assistant" ? (
-                            <AnimatedReply text={turn.content} animate={turn.id === chatTurns[chatTurns.length - 1]?.id} />
+                            <AnimatedReply
+                              text={turn.content}
+                              animate={turn.id === chatTurns[chatTurns.length - 1]?.id}
+                            />
                           ) : (
                             turn.content
                           )
@@ -1981,7 +2024,10 @@ function Landing({
                             "reply-streaming",
                         )}
                       >
-                        <AnimatedReply text={turn.content} animate={turn.id === chatTurns[chatTurns.length - 1]?.id} />
+                        <AnimatedReply
+                          text={turn.content}
+                          animate={turn.id === chatTurns[chatTurns.length - 1]?.id}
+                        />
                       </div>
                     ) : (
                       turn.content
