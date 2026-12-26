@@ -120,6 +120,12 @@ function providers(): Provider[] {
       model: "openai/gpt-6.2-sol",
     },
     {
+      name: "bridge-luna",
+      upstream: (env["BRIDGE_BASE_URL"] ?? "https://api.arena.ai/v1").replace(/\/+$/, ""),
+      key: env["ARENA_API_KEY"] ?? env["LMARINA_API_KEY"] ?? env["LMARINA_API_KEY_2"],
+      model: "gpt-6-luna",
+    },
+    {
       name: "longcat-2.6",
       upstream: (env["LONGCAT_BASE_URL"] ?? "https://api.longcat.chat/openai/v1").replace(
         /\/+$/,

@@ -21,7 +21,7 @@ export type AgentResult = {
 };
 
 type FreeModel = {
-  provider: "longcat" | "opencode" | "openrouter" | "mastra";
+  provider: "longcat" | "opencode" | "openrouter" | "mastra" | "bridge";
   model: string;
   label: string;
   badge: "FREE" | "UNCENSORED" | "UNRESTRICTED" | "FALLBACK";
@@ -164,6 +164,18 @@ export const FREE_MODELS: FreeModel[] = [
   },
 ];
 
+/** Temporary bridge: the owner's Arena key keeps replies live until the free keys land. */
+const BRIDGE_BASE = (process.env["BRIDGE_BASE_URL"] ?? "https://api.arena.ai/v1").replace(
+  /\/+$/,
+  "",
+);
+
+function bridgeKeys(): string[] {
+  return [env("ARENA_API_KEY"), env("LMARINA_API_KEY"), env("LMARINA_API_KEY_2")].filter(
+    (key, index, all) => Boolean(key) && all.indexOf(key) === index,
+  );
+}
+
 function env(name: string): string {
   return (process.env[name] ?? "").trim();
 }
@@ -197,6 +209,7 @@ function mastraKeys(): string[] {
 }
 
 function endpointFor(provider: FreeModel["provider"]): { base: string; keys: string[] } {
+  if (provider === "bridge") return { base: BRIDGE_BASE, keys: bridgeKeys() };
   if (provider === "opencode") return { base: OPENCODE_BASE, keys: opencodeKeys() };
   if (provider === "openrouter") return { base: OPENROUTER_BASE, keys: openrouterKeys() };
   if (provider === "mastra") return { base: MASTRA_BASE, keys: mastraKeys() };
@@ -209,10 +222,12 @@ export function providerStatus(): {
   opencode: boolean;
   openrouter: boolean;
   mastra: boolean;
+  bridge: boolean;
 } {
   return {
     longcat: longcatKeys().length > 0,
     mastra: mastraKeys().length > 0,
+    bridge: bridgeKeys().length > 0,
     opencode: opencodeKeys().length > 0,
     openrouter: openrouterKeys().length > 0,
   };
