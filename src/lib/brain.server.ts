@@ -25,7 +25,7 @@ Hard limits
 - Refuse requests to forge, alter or imitate an official document, and offer the lawful alternative instead.
 
 Tools you can rely on
-- Real page reads and archived copies of dead portals.
+- A live web lookup on visa questions, official portals first, with cited sources and a checked date. Without it, say the point is not verified.
 - Long multi-page A4 PDF export up to 20 pages.
 - A 48-skill library for routes, documents, evidence, strategy, forms, compliance and settlement.`;
 

@@ -4,7 +4,14 @@
  * Keys never leave the server.
  */
 
-import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
+import { GatewayError, streamChatCompletion, streamResponse } from "@lovable.dev/ai-gateway";
+import {
+  groundingInstructions,
+  needsGrounding,
+  sourcesBlock,
+  ungroundedNote,
+  type Citation,
+} from "./web-grounding";
 import { withBrain } from "./brain.server";
 import { FREE_MODELS } from "./ai-agent.server";
 
@@ -167,6 +174,88 @@ function providers(): Provider[] {
   ].filter((p) => Boolean(p.key));
 }
 
+type Turn = { role: string; content: unknown };
+
+/** Plain text of a turn, whether its content is a string or a list of parts. */
+function turnText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((part) =>
+      typeof (part as { text?: unknown })?.text === "string" ? (part as { text: string }).text : "",
+    )
+    .join("\n");
+}
+
+/**
+ * A visa answer with a live web lookup: official portals are searched first, and the reply
+ * ends with the sources it cited and the date they were checked. The Responses events are
+ * re-sent as chat-completion chunks, the format every chat screen in the app already reads.
+ */
+async function groundedReply(messages: Turn[], question: string): Promise<Response> {
+  const checkedDate = new Date().toISOString().slice(0, 10);
+  const system = messages
+    .filter((turn) => turn.role === "system")
+    .map((turn) => turnText(turn.content))
+    .join("\n\n");
+  const input: ({ role: "user"; content: string } | { role: "assistant"; content: string })[] = [];
+  for (const turn of messages) {
+    const text = turnText(turn.content);
+    if (!text) continue;
+    if (turn.role === "user") input.push({ role: "user", content: text });
+    else if (turn.role === "assistant") input.push({ role: "assistant", content: text });
+  }
+  const events = await streamResponse({
+    model: "openai/gpt-6.1-sol",
+    instructions: `${system}\n\n${groundingInstructions(question, checkedDate)}`,
+    input,
+    tools: [{ type: "web_search" }],
+  });
+
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (text: string) =>
+        controller.enqueue(
+          encoder.encode(
+            `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text } }] })}\n\n`,
+          ),
+        );
+      const citations: Citation[] = [];
+      let completed = false;
+      try {
+        for await (const event of events) {
+          if (event.type === "response.output_text.delta") send(event.delta);
+          else if (
+            event.type === "response.output_text.annotation.added" &&
+            event.annotation?.type === "url_citation"
+          )
+            citations.push({ url: event.annotation.url, title: event.annotation.title });
+          else if (event.type === "response.completed") completed = true;
+        }
+      } catch (error) {
+        if (error instanceof GatewayError)
+          console.error("grounded chat", error.code, error.httpStatus, error.ids);
+        else console.error("grounded chat", error);
+      }
+      if (!completed)
+        send("\n\nঅনলাইন অনুসন্ধান মাঝপথে থেমে গেছে; উপরের উত্তর অসম্পূর্ণ হতে পারে। আবার চেষ্টা করুন।");
+      send(sourcesBlock(citations, checkedDate, question));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "x-provider": "lovable",
+      "x-grounded": "web",
+    },
+  });
+}
+
 export async function chatChain(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const withPersona = (input: unknown) => {
@@ -195,11 +284,35 @@ export async function chatChain(request: Request): Promise<Response> {
       ...turns,
     ];
   };
-  const messages = withPersona(body["messages"]);
+  let messages = withPersona(body["messages"]);
   if (!Array.isArray(messages) || !messages.length)
     return json({ error: "messages are required" }, 400);
   const stream = body["stream"] !== false;
   const env = process.env as Record<string, string | undefined>;
+
+  // Visa questions get a live web lookup, official portals first. Editor tools that ask
+  // for JSON are left alone.
+  const question = turnText(
+    [...(messages as Turn[])].reverse().find((turn) => turn.role === "user")?.content,
+  );
+  if (stream && body["response_format"] === undefined && needsGrounding(question)) {
+    if (env["LOVABLE_API_KEY"]) {
+      try {
+        return await groundedReply(messages as Turn[], question);
+      } catch (error) {
+        if (error instanceof GatewayError)
+          console.error("grounded chat", error.code, error.httpStatus, error.ids);
+        else console.error("grounded chat", error);
+      }
+    }
+    // No lookup ran: the routes below answer without one and must say so.
+    let noted = false;
+    messages = (messages as { role: string; content: string }[]).map((turn) => {
+      if (noted || turn.role !== "system" || typeof turn.content !== "string") return turn;
+      noted = true;
+      return { ...turn, content: `${turn.content}\n\n${ungroundedNote(question)}` };
+    });
+  }
 
   // Lovable's built-in AI answers first; the other routes only run when it cannot.
   if (stream && env["LOVABLE_API_KEY"]) {
