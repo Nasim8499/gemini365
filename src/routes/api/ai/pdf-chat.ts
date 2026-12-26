@@ -44,12 +44,30 @@ function localAnswer(question: string, pages: Page[]): { answer: string; citatio
       if (words.some((w) => low.includes(w))) hits.push({ page: p.page, line: s.slice(0, 320) });
     }
   }
-  if (!hits.length)
+  if (!hits.length) {
+    // No model and no keyword hit: still show what the document says, clearly labelled.
+    const opening = pages
+      .flatMap((p) =>
+        String(p.text ?? "")
+          .split(/(?<=[.!?\u0964])\s+/)
+          .filter((x) => x.trim().length > 30)
+          .slice(0, 3)
+          .map((x) => ({ page: p.page, line: x.trim().slice(0, 300) })),
+      )
+      .slice(0, 6);
+    if (!opening.length)
+      return {
+        answer:
+          "No model route is reachable right now and these pages have no readable text. Run OCR in the editor panel first.",
+        citations: [],
+      };
     return {
-      answer:
-        "No model route is reachable right now, and the open PDF text has no line matching that question. Name the exact field or wording and I will look again.",
-      citations: [],
+      answer: `No model route is reachable right now. This is the open document's own text, unsummarised:\n${opening
+        .map((o) => `- [p.${o.page}] ${o.line}`)
+        .join("\n")}`,
+      citations: [...new Set(opening.map((o) => o.page))],
     };
+  }
   const citations = [...new Set(hits.slice(0, 4).map((h) => h.page))];
   const body = hits
     .slice(0, 4)
